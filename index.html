@@ -22,14 +22,14 @@ header nav{width:100%}nav button.sel,#ctrl button.sel{background:var(--gold);bor
 @media(max-width:760px){main{grid-template-columns:1fr}}
 .slot{display:flex;gap:6px;align-items:center;margin-bottom:6px}.slot label,.slot>span{width:76px}.slot input{flex:1;min-width:0}.slot input[type=checkbox]{flex:none}
 dialog{border:0;border-radius:20px;padding:20px;width:min(94vw,420px);color:var(--ink)}dialog::backdrop{background:#0007}form{display:grid;gap:10px}.item{background:var(--c,#f2b63c);border:1px solid #fff;color:#fff}.fixed{border:1px solid #ffffff66}.event{font-weight:600}.item.faded{opacity:.4}
-.col .item{touch-action:none}#today .fixed{touch-action:auto}.item.drag{opacity:.8;z-index:6}
+.col .item{touch-action:pan-x pan-y;-webkit-touch-callout:none;-webkit-user-select:none}#today .fixed{touch-action:auto}.item.drag{opacity:.8;z-index:6}.item.armed{outline:3px solid #fff;box-shadow:0 6px 18px #0006;z-index:6}
 #menu{position:fixed;z-index:20;display:grid;gap:2px;padding:4px;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px #0003}#menu button{border:0;text-align:start}
 .slot select{font:inherit;padding:7px;border:1px solid var(--line);border-radius:12px;background:#fff}
 
 /* הגדלת כפתורי ניווט ופעולה */
 header button{min-height:46px;padding:8px 16px;font-size:17px}
 header nav{display:flex;gap:8px}header nav button{flex:1;min-height:54px;font-size:20px;border-radius:14px}
-.bar nav{display:flex;gap:8px;flex:1}.bar nav button{flex:1;min-height:48px;font-size:17px}
+.bar nav{display:flex;gap:8px;flex:1 1 100%}.bar nav button{flex:1;min-height:48px;font-size:17px}
 #fwd{min-height:46px;min-width:50px;font-size:20px}
 dialog button{min-height:46px}
 .cardhead{display:flex;justify-content:space-between;align-items:center;gap:8px}.mini{font-size:14px;min-height:38px;padding:4px 14px}
@@ -49,20 +49,23 @@ form{grid-template-columns:minmax(0,1fr)}form>*{min-width:0}
 form>input,form>textarea{width:100%;min-width:0}form textarea{resize:vertical;min-height:64px}
 .slot>*{min-width:0}.slot select,.slot input[type=date]{flex:1;min-width:0;max-width:100%}
 .syncbox{display:grid;gap:8px;padding:10px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.dnav{display:flex;gap:8px}.dnav button{min-width:52px;min-height:46px;font-size:22px}.dnav button:disabled{opacity:.35}
+#ctrl{display:flex;align-items:center;justify-content:space-between;gap:10px;flex:1 1 100%}.rng{display:grid;line-height:1.3}.rng small{color:#5d6b86}#dsub{display:block;margin-top:2px}
+#ldlg::backdrop{background:#233a5ecc}.lsug{text-align:start}
 </style></head><body>
-<header><h1>הלו״ז שלי</h1><button class="gold" id="add">אירוע חדש</button><button id="set">⚙ הגדרות</button>
+<header><h1>הלו״ז שלי</h1><button id="set">⚙ הגדרות</button>
 <nav><button data-tab="view">תצוגה</button><button data-tab="plan">תכנון</button></nav></header>
 <main id="view"><section class="card" id="now"></section>
-<section class="card"><div class="cardhead"><h2>הלו״ז של היום</h2><button id="past" class="mini"></button></div><div id="today" class="scroll"></div></section>
+<section class="card"><div class="cardhead"><h2 id="dtitle">הלו״ז של היום</h2><div class="dnav"><button id="dprev" aria-label="היום הקודם">→</button><button id="dnext" aria-label="היום הבא">←</button></div></div><small id="dsub"></small><div id="today" class="scroll"></div></section>
 <section class="card"><h2>אירועים קרובים</h2><div id="soon"></div></section></main>
 <section id="plan" class="card" hidden>
 <div class="bar"><nav><button data-mode="week">לו״ז רגיל</button><button data-mode="fixed">לו״ז יומי קבוע</button></nav><div id="ctrl"></div></div>
-<small>לוחצים על שעה (ובמחשב אפשר לגרור) להוספה. גרירת אירוע מזיזה אותו ברבעי שעה.</small><div id="board" class="scroll"></div></section>
-<dialog id="dlg"></dialog><dialog id="sdlg"></dialog>
+<small>לוחצים על שעה (ובמחשב אפשר לגרור) להוספה. כדי להזיז אירוע מחזיקים עליו לחוץ כחצי שנייה ואז גוררים, ברבעי שעה.</small><div id="board" class="scroll"></div></section>
+<dialog id="dlg"></dialog><dialog id="sdlg"></dialog><dialog id="ldlg"></dialog>
 <script>
 const DAYS=['ראשון','שני','שלישי','רביעי','חמישי','שישי','שבת'];
-const CATS={event:{'פגישה':'#1f5f99','שיעור':'#0f766e','סידורים':'#8a6d1d','חובה':'#b3261e','אישי':'#4d6b57','אירוע':'#c77d0a','אופציונלי':'#6b7280'},
-  fixed:{'תפילה':'#7a3e8e','שיעור':'#1f5f99','חברותא':'#a4471f','עבודה':'#47566b','זמן אישי':'#4d6b57'}};
+const CATS={event:{'פגישה':'#1f5f99','שיעור':'#0f766e','מנהלתי':'#6d5a8a','סידורים':'#8a6d1d','חובה':'#b3261e','אישי':'#4d6b57','אירוע':'#c77d0a','אופציונלי':'#6b7280'},
+  fixed:{'תפילה':'#7a3e8e','שיעור':'#1f5f99','חברותא':'#a4471f','עבודה':'#47566b','מנהלתי':'#6d5a8a','זמן אישי':'#4d6b57'}};
 const $=s=>document.querySelector(s),dlg=$('#dlg'),sdlg=$('#sdlg');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
@@ -75,10 +78,16 @@ function migrate(x){
   for(let d=0;d<5;d++){const s=slots.find(v=>v.day===d);if(!s)exc[d]=null;else if(s.start!==b.start||s.end!==b.end)exc[d]={start:s.start,end:s.end}}
   return {...r,fixed:true,start:b.start,end:b.end,exc};
 }
-let showAll=false,tomb=load('luzTomb',{}),items=load('luz',[]).map(migrate),fired=load('fired',{}),offset=0,tab='view',mode='week';
+let dayOff=0,tomb=load('luzTomb',{}),items=load('luz',[]).map(migrate),fired=load('fired',{}),offset=0,tab='view',mode='week';
 const iso=d=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
 const addDays=(n,d=new Date())=>{const x=new Date(d);x.setHours(12,0,0,0);x.setDate(x.getDate()+n);return x};
 const short=d=>d.getDate()+'.'+(d.getMonth()+1),at=(date,t)=>new Date(date+'T'+t);
+// תאריך עברי באותיות
+const gem=n=>{let s='';for(const[v,l]of[[400,'ת'],[300,'ש'],[200,'ר'],[100,'ק'],[90,'צ'],[80,'פ'],[70,'ע'],[60,'ס'],[50,'נ'],[40,'מ'],[30,'ל'],[20,'כ'],[10,'י'],[9,'ט'],[8,'ח'],[7,'ז'],[6,'ו'],[5,'ה'],[4,'ד'],[3,'ג'],[2,'ב'],[1,'א']])while(n>=v){s+=l;n-=v}
+  s=s.replace('יה','טו').replace('יו','טז');return s.length>1?s.slice(0,-1)+'״'+s.slice(-1):s+'׳'};
+const heb=d=>{const p=new Intl.DateTimeFormat('he-u-ca-hebrew',{day:'numeric',month:'long',year:'numeric'}).formatToParts(d),g=t=>p.find(x=>x.type===t).value;return{d:gem(+g('day')),m:g('month'),y:gem(+g('year')%1000)}};
+const hebDay=d=>{const h=heb(d);return`${h.d} ב${h.m}`};
+const hebRange=(a,b)=>{const x=heb(a),y=heb(b);return x.m===y.m&&x.y===y.y?`${x.d}–${y.d} ב${y.m} ${y.y}`:x.y===y.y?`${x.d} ב${x.m} – ${y.d} ב${y.m} ${y.y}`:`${x.d} ב${x.m} ${x.y} – ${y.d} ב${y.m} ${y.y}`};
 const mins=t=>+t.slice(0,2)*60+ +t.slice(3),hm=m=>String(m/60|0).padStart(2,'0')+':'+String(m%60).padStart(2,'0'),PX0=56/60;
 let PX=Math.min(3,Math.max(.4,+load('zoom',PX0)||PX0));document.documentElement.style.setProperty('--px',PX);
 const setPX=v=>{PX=Math.min(3,Math.max(.4,v));document.documentElement.style.setProperty('--px',PX);save('zoom',PX)};
@@ -104,7 +113,7 @@ function grid(el,cols,low=0){
     const lay=(arr,left,wid)=>{let group=[],ends=[],end=0;const flush=()=>{group.forEach(g=>g.of=ends.length);group=[];ends=[]};
       const list=arr.map(x=>{const s0=Math.max(mins(x.start),low);return{x,s:s0,e:Math.max(mins(x.end),mins(x.start)+25,s0+25)}});
       list.forEach(g=>{if(g.s>=end)flush();let l=ends.findIndex(e=>e<=g.s);if(l<0)l=ends.length;ends[l]=g.e;g.l=l;group.push(g);end=Math.max(end,g.e)});flush();
-      return list.map(g=>block(g.x,c.date,`top:${Y(g.s)};height:calc(${g.e-g.s}*var(--px)*1px - 2px);right:${left+g.l*wid/g.of}%;width:${wid/g.of}%`)).join('')};
+      return list.map(g=>block(g.x,c.date,`top:${Y(g.s)};height:calc(${g.e-g.s}*var(--px)*1px - 2px);right:${c.full?0:left+g.l*wid/g.of}%;width:${c.full?100:wid/g.of}%`)).join('')};
     let body;
     if(c.lanes){const fx=c.list.filter(x=>x.fixed),ev=c.list.filter(x=>!x.fixed);   // היומי הקבוע מימין, האירועים המשתנים צמודים לשמאל
       body=fx.length&&ev.length?lay(fx,0,62)+lay(ev,62,38):lay(c.list,0,100)}
@@ -121,17 +130,19 @@ function draw(){
   if(tab==='view'){
     const live=list.filter(x=>!x.faded),cur=live.filter(x=>x.start<=t&&t<x.end),nxt=live.find(x=>x.start>t);
     $('#now').innerHTML=`<div>עכשיו ${t}<br><b>${cur.map(x=>esc(x.title)).join(', ')||'זמן פנוי'}</b></div>${nxt?`<div>הבא בתור ב-${nxt.start}<br><b>${esc(nxt.title)}</b></div>`:''}`;
-    $('#past').textContent=showAll?'הצג מעכשיו':'הצג מהבוקר';
-    const low=showAll?0:Math.floor((n.getHours()*60+n.getMinutes())/60)*60,tl=showAll?list:list.filter(x=>x.end>t);
-    grid($('#today'),[{title:'',date:today,list:tl,lanes:true}],low);
-    if(!tl.length)$('#today').insertAdjacentHTML('afterbegin','<p>אין עוד אירועים להיום.</p>');
-    let soon='';for(let i=0;i<30;i++){const d=addDays(i),k=iso(d);dayPlan(k).filter(x=>!x.fixed&&(i||x.end>t)).forEach(x=>soon+=`<small>${DAYS[d.getDay()]} ${short(d)}</small>`+block(x,k))}
-    $('#soon').innerHTML=soon||'<p>אין אירועים קרובים.</p>';
+    const dd=addDays(dayOff),dk=iso(dd),dl=dayOff?dayPlan(dk):list;
+    $('#dtitle').textContent=dayOff===0?'הלו״ז של היום':dayOff===1?'הלו״ז של מחר':'הלו״ז ליום '+DAYS[dd.getDay()];
+    $('#dsub').textContent=`${DAYS[dd.getDay()]} ${short(dd)} · ${hebDay(dd)}`;$('#dprev').disabled=dayOff===0;$('#dnext').disabled=dayOff>=3;
+    const low=dayOff?0:Math.floor((n.getHours()*60+n.getMinutes())/60)*60,tl=dayOff?dl:dl.filter(x=>x.end>t);   // היום: רק מעכשיו והלאה
+    grid($('#today'),[{title:'',date:dk,list:tl,lanes:true}],low);
+    if(!tl.length)$('#today').insertAdjacentHTML('afterbegin',dayOff?'<p>אין אירועים ביום הזה.</p>':'<p>אין עוד אירועים להיום.</p>');
+    let soon='';for(let i=0;i<=3;i++){const d=addDays(i),k=iso(d);dayPlan(k).filter(x=>!x.fixed&&x.cat!=='שיעור'&&(i||x.end>t)).forEach(x=>soon+=`<small>${DAYS[d.getDay()]} ${short(d)}</small>`+block(x,k))}
+    $('#soon').innerHTML=soon||'<p>אין אירועים בשלושת הימים הקרובים.</p>';
   }else if(mode==='week'){
-    const first=addDays(offset*7-n.getDay());
-    $('#ctrl').innerHTML=`<b>${short(first)} – ${short(addDays(6,first))}</b> <button id="fwd" aria-label="השבוע הבא">←</button>`;
-    grid($('#board'),DAYS.map((name,i)=>{const d=addDays(i,first),k=iso(d);return{title:`${name} ${short(d)}`,date:k,list:dayPlan(k).filter(x=>!x.fixed)}}));
-  }else{$('#ctrl').innerHTML='';grid($('#board'),[{title:'ראשון עד חמישי',date:'',list:items.filter(x=>x.fixed)}])}
+    const first=addDays(offset*7-n.getDay()),last=addDays(6,first);
+    $('#ctrl').innerHTML=`<div class="rng"><b>${short(first)} – ${short(last)}.${last.getFullYear()}</b><small>${hebRange(first,last)}</small></div><button id="fwd" aria-label="השבוע הבא">←</button>`;
+    grid($('#board'),DAYS.map((name,i)=>{const d=addDays(i,first),k=iso(d);return{title:name,date:k,list:dayPlan(k).filter(x=>!x.fixed)}}));
+  }else{$('#ctrl').innerHTML='';grid($('#board'),[{title:'ראשון עד חמישי',date:'',list:items.filter(x=>x.fixed),full:true}])}
 }
 function commit(list){const ids=new Set(list.map(i=>i.id));items.forEach(o=>{if(!ids.has(o.id))tomb[o.id]=Date.now()});   // מחיקה נרשמת כדי שתגיע גם למכשירים אחרים
   items=list;save('luz',items);save('luzTomb',tomb);dlg.close();draw();schedule();syncSoon()}
@@ -182,10 +193,11 @@ function menu(x,y,options){closeMenu();const m=document.createElement('div');m.i
   options.forEach(([text,fn])=>{const b=document.createElement('button');b.textContent=text;b.onclick=()=>{closeMenu();fn()};m.append(b)});
   document.body.append(m);m.style.left=Math.max(8,Math.min(x,innerWidth-m.offsetWidth-8))+'px';m.style.top=Math.max(8,Math.min(y,innerHeight-m.offsetHeight-8))+'px'}
 const closeMenu=()=>$('#menu')?.remove();
-function askDelete(x,date,px=innerWidth/2-80,py=innerHeight/2-60){
-  const all=()=>commit(items.filter(i=>i.id!==x.id));
-  if(x.date||!date)return menu(px,py,[[x.date?'מחיקה':'מחיקת הכל',all],['ביטול',()=>{}]]);
-  menu(px,py,[[`רק ב-${short(at(date,'12:00'))}`,()=>put({...x,skip:[...(x.skip||[]),date]})],['את כל הסדרה',all],['ביטול',()=>{}]])}
+function askDelete(x,date,px=innerWidth/2-90,py=innerHeight/2-60){
+  const all=()=>commit(items.filter(i=>i.id!==x.id)),one=()=>put({...x,skip:[...(x.skip||[]),date]}),series=!x.date&&!!date;
+  if(tab==='view')return series?one():all();   // בתצוגה היומית: נמחק רק באותו יום
+  if(!series)return menu(px,py,[[x.date?'מחיקה':'מחיקת הכל',all],['ביטול',()=>{}]]);
+  menu(px,py,[[`רק את האירוע הזה (${short(at(date,'12:00'))})`,one],['את כל הסדרה',all],['ביטול',()=>{}]])}
 const ics=x=>icsAll([x],'event.ics');
 function icsEv(x){
   const txt=s=>String(s).replace(/([,;\\])/g,'\\$1').replace(/\r?\n/g,'\\n'),base=x.from?at(x.from,'12:00'):new Date();
@@ -218,7 +230,6 @@ function settings(){
   <label class="sw"><span>התראות גם כשהאפליקציה סגורה</span><input type="checkbox" id="s2" ${bgOn&&canBg()?'checked':''} ${canBg()?'':'disabled'}></label>
   <small id="sst"></small>
   <div id="sync" class="syncbox"></div>
-  <div class="syncbox"><b>גיבוי</b><button type="button" id="sbak">הורדת גיבוי של הלו״ז</button><button type="button" id="sres">שחזור מגיבוי</button><input type="file" id="sfile" accept="application/json" hidden></div>
   <button type="button" id="stest">שליחת התראת ניסיון</button>
   <button type="button" id="sics">ייצוא כל האירועים ליומן הטלפון (כולל התראות)</button>
   <button class="gold">סגירה</button></form>`;
@@ -231,24 +242,25 @@ function settings(){
     bgOn=e.target.checked;save('bgOn',bgOn);st();schedule()};
   $('#stest').onclick=()=>notify('התראת ניסיון','ככה תיראה תזכורת');
   $('#sics').onclick=()=>{const list=items.filter(x=>!x.fixed);list.length?icsAll(list,'luz-all.ics'):alert('אין אירועים לייצוא')};
-  $('#sbak').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(items)],{type:'application/json'}));a.download='luz-backup.json';a.click()};
-  $('#sres').onclick=()=>$('#sfile').click();
-  $('#sfile').onchange=async e=>{try{const l=JSON.parse(await e.target.files[0].text());if(!Array.isArray(l))throw 0;
-    if(confirm('להחליף את כל הלו״ז בתוכן הקובץ? אם הסנכרון פעיל, זה יתעדכן בכל המכשירים.'))commit(l.map(i=>({...migrate(i),ts:Date.now()})))}catch(x){alert('הקובץ לא תקין')}};
   paintS();sdlg.showModal()}
 // גרירה: סימון טווח חדש, או הזזת אירוע ברבעי שעה
 let act=null,moved=false;
 const snap=m=>Math.round(m/15)*15,pos=(e,c)=>Math.max(0,Math.min(1425,snap(+c.dataset.from*60+(e.clientY-c.getBoundingClientRect().top)/PX)));
+const HOLD=600;   // במגע: כמה זמן להחזיק לחוץ לפני שאפשר לגרור אירוע (מילישניות)
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('#menu'))closeMenu();const c=e.target.closest('.col'),el=e.target.closest('.item');if(!c||e.button)return;moved=false;
-  if(el){if(c.closest('#today')&&el.classList.contains('fixed'))return;act={c,el,x:e.clientX,y:e.clientY}}
-  else{act={c,x:e.clientX,y:e.clientY,a:pos(e,c),mouse:e.pointerType==='mouse'}}
+  if(el){if(c.closest('#today')&&el.classList.contains('fixed'))return;
+    const a=act={c,el,x:e.clientX,y:e.clientY,armed:e.pointerType==='mouse'};
+    if(!a.armed)a.timer=setTimeout(()=>{if(act!==a)return;a.armed=true;el.classList.add('armed');navigator.vibrate?.(25)},HOLD)}
+  else act={c,x:e.clientX,y:e.clientY,a:pos(e,c),mouse:e.pointerType==='mouse'};
   if(e.pointerType==='mouse')e.preventDefault()});
-document.addEventListener('pointermove',e=>{if(!act||Math.hypot(e.clientX-act.x,e.clientY-act.y)<6)return;moved=true;
+document.addEventListener('pointermove',e=>{if(!act)return;const far=Math.hypot(e.clientX-act.x,e.clientY-act.y);
+  if(act.el&&!act.armed){if(far>10){clearTimeout(act.timer);act=null}return}   // זזו לפני סוף ההחזקה: זו גלילה ולא גרירה
+  if(far<6)return;moved=true;
   if(act.el){act.el.classList.add('drag');act.el.style.transform=`translate(${e.clientX-act.x}px,${snap((e.clientY-act.y)/PX)*PX}px)`}
   else if(act.mouse){if(!act.box){act.box=document.createElement('div');act.box.className='selbox';act.c.append(act.box)}const b=pos(e,act.c);
     act.box.style.top=(Math.min(act.a,b)-act.c.dataset.from*60)*PX+'px';act.box.style.height=Math.abs(b-act.a)*PX+'px'}});
-document.addEventListener('pointercancel',()=>{act=null;if(!pz)draw()});
-document.addEventListener('pointerup',e=>{if(!act)return;const g=act;act=null;
+document.addEventListener('pointercancel',()=>{if(act){clearTimeout(act.timer);act.el?.classList.remove('armed')}act=null;if(!pz)draw()});
+document.addEventListener('pointerup',e=>{if(!act)return;const g=act;act=null;clearTimeout(g.timer);g.el?.classList.remove('armed');
   if(g.el){if(!moved)return;const x=items.find(i=>i.id===g.el.dataset.id),o=occ2(x,g.el),len=mins(o.end)-mins(o.start);
     const s=Math.max(0,Math.min(1439-len,snap(mins(o.start)+(e.clientY-g.y)/PX))),t={start:hm(s),end:hm(s+len)};
     const col=[...g.c.closest('.grid').querySelectorAll('.col')].find(c=>{const r=c.getBoundingClientRect();return e.clientX>=r.left&&e.clientX<=r.right})||g.c,date=col.dataset.date;
@@ -257,15 +269,14 @@ document.addEventListener('pointerup',e=>{if(!act)return;const g=act;act=null;
   const b=g.box?pos(e,g.c):0,s=g.box?Math.min(g.a,b):g.a-g.a%60,f=Math.min(1439,g.box&&b!==g.a?Math.max(g.a,b):s+60),date=g.c.dataset.date;g.box?.remove();
   setTimeout(()=>edit(null,{start:hm(s),end:hm(f),date:date||undefined,fixed:!date}))});
 const occ2=(x,el)=>x.from?x.slots[+el.dataset.n]:x;
-document.addEventListener('contextmenu',e=>{const el=e.target.closest('.item');if(!el)return;e.preventDefault();act=null;
+document.addEventListener('contextmenu',e=>{const el=e.target.closest('.item');if(!el)return;e.preventDefault();if(e.pointerType==='touch'||act?.armed)return;act=null;
   const x=items.find(i=>i.id===el.dataset.id),date=el.dataset.date;
   menu(e.clientX,e.clientY,[['עריכה',()=>edit(x,{date})],['מחיקה',()=>askDelete(x,date,e.clientX,e.clientY)]])});
 document.addEventListener('click',e=>{const q=s=>e.target.closest(s);let b;
   if(b=q('[data-tab]')){tab=b.dataset.tab;offset=0;draw()}else if(b=q('[data-mode]')){mode=b.dataset.mode;offset=0;draw()}
   else if(q('#fwd')){offset++;draw()}
-  else if(q('#past')){showAll=!showAll;draw()}
+  else if(q('#dnext')){dayOff=Math.min(3,dayOff+1);draw()}else if(q('#dprev')){dayOff=Math.max(0,dayOff-1);draw()}
   else if((b=q('.item'))&&!moved&&Date.now()-pinchEnd>500)edit(items.find(i=>i.id===b.dataset.id),{date:b.dataset.date})});
-$('#add').onclick=()=>edit(null,{fixed:tab==='plan'&&mode==='fixed'});
 $('#set').onclick=settings;
 navigator.serviceWorker?.register('sw.js').catch(()=>{});
 draw();check();// צביטה בשתי אצבעות (או Ctrl+גלגלת במחשב) מגדילה ומקטינה את גובה השעות
@@ -273,19 +284,46 @@ let pz=null,pinchEnd=0;
 const dist=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
 function zoomAt(v,cy,root){const col=root.querySelector('.col');if(!col)return;const m=(cy-col.getBoundingClientRect().top)/PX;setPX(v);scrollBy(0,col.getBoundingClientRect().top+m*PX-cy)}
 document.addEventListener('touchstart',e=>{const r=e.target.closest?.('.scroll');if(e.touches.length===2&&r){act=null;moved=true;pz={d:dist(e.touches)||1,px:PX,root:r}}},{passive:true});
-document.addEventListener('touchmove',e=>{if(pz&&e.touches.length===2){e.preventDefault();zoomAt(pz.px*dist(e.touches)/pz.d,(e.touches[0].clientY+e.touches[1].clientY)/2,pz.root)}},{passive:false});
+document.addEventListener('touchmove',e=>{if(act?.armed&&act.el&&e.cancelable)e.preventDefault();if(pz&&e.touches.length===2){e.preventDefault();zoomAt(pz.px*dist(e.touches)/pz.d,(e.touches[0].clientY+e.touches[1].clientY)/2,pz.root)}},{passive:false});
 document.addEventListener('touchend',e=>{if(pz&&e.touches.length<2){pz=null;pinchEnd=Date.now()}});
 document.addEventListener('gesturestart',e=>{if(e.target.closest?.('.scroll'))e.preventDefault()});
 document.addEventListener('wheel',e=>{const r=e.target.closest?.('.scroll');if(!r||!e.ctrlKey)return;e.preventDefault();zoomAt(PX*Math.exp(-e.deltaY/300),e.clientY,r)},{passive:false});
-// ===== סנכרון בין מכשירים: Firebase Realtime Database, עם קוד סודי שמחבר את המכשירים =====
-const SYNC_URL="https://my-schedule-46484-default-rtdb.firebaseio.com";   // הדביקו כאן את כתובת מסד הנתונים, למשל "https://my-project-default-rtdb.firebaseio.com"
-let syncCode=load('syncCode',''),syncAt=load('syncAt',0),syncOk=null,syncBusy=false,syncAgain=false,syncT=0;
-const rnd=()=>{const a=new Uint8Array(24);crypto.getRandomValues(a);return[...a].map(v=>'abcdefghijkmnpqrstuvwxyz23456789'[v%32]).join('')};
-const syncUrl=()=>`${SYNC_URL}/luz/${encodeURIComponent(syncCode)}/items.json`;
+// ===== כניסה עם שם וסנכרון: Firebase Realtime Database =====
+const SYNC_URL="https://my-schedule-46484-default-rtdb.firebaseio.com";
+const ldlg=$('#ldlg');ldlg.addEventListener('cancel',e=>e.preventDefault());
+let user=load('luzUser',null),syncAt=load('syncAt',0),syncOk=null,syncBusy=false,syncAgain=false,syncT=0;
+const keyOf=n=>n.trim().replace(/\s+/g,' ').replace(/[.$#\[\]\/\u0000-\u001f\u007f]/g,'-').toLowerCase().slice(0,30);
+const base=k=>`${SYNC_URL}/luz/${encodeURIComponent(k)}`,syncUrl=()=>base(user.key)+'/items.json';
+const exists=async k=>{const r=await fetch(base(k)+'/meta.json');if(!r.ok)throw 0;return(await r.json())!=null};
 const enc=i=>({ts:i.ts,j:JSON.stringify(i)}),dec=v=>migrate(JSON.parse(v.j));
+function loginUI(prefill='',note=''){
+  ldlg.innerHTML=`<form><h2>כניסה</h2><small>הלו״ז נשמר על השם שלך. מי שנכנס עם אותו שם מקבל את אותו לו״ז.</small>${note?`<p>${note}</p>`:''}
+    <input id="lname" placeholder="השם שלך" maxlength="30" autocomplete="off" value="${esc(prefill)}"><button class="gold" id="lgo">כניסה</button>
+    <button type="button" id="loff">להמשיך בלי שם (רק במכשיר הזה)</button></form>`;
+  ldlg.querySelector('form').onsubmit=async ev=>{ev.preventDefault();const name=$('#lname').value.trim().replace(/\s+/g,' ');if(!keyOf(name))return;
+    $('#lgo').disabled=true;$('#lgo').textContent='בודק...';await tryName(name)};
+  $('#loff').onclick=()=>{sessionStorage.setItem('luzLocal','1');ldlg.close();paintS()};
+  if(!ldlg.open)ldlg.showModal();setTimeout(()=>$('#lname')?.focus(),50)}
+async function tryName(name){const key=keyOf(name);let ex;
+  try{ex=await exists(key)}catch(e){return loginUI(name,'אין חיבור לשרת. בדוק את החיבור ונסה שוב.')}
+  if(!ex)return enter(name,key,true);
+  const alt=[name+'2',name+'3',name+' '+(10+Math.floor(Math.random()*90))];   // הצעות לשם פנוי
+  const free=(await Promise.all(alt.map(a=>exists(keyOf(a)).then(x=>!x,()=>false)))).map((ok,i)=>ok?alt[i]:null).filter(Boolean);
+  ldlg.innerHTML=`<form><h2>השם כבר קיים</h2><p>כבר יש לו״ז שמור על השם «${esc(name)}». אם זה שלך, אפשר להיכנס אליו ולייבא את הלו״ז למכשיר הזה. אחרת, בחר שם אחר.</p>
+    <button type="button" class="gold" id="limp">זה אני, להיכנס ולייבא את הלו״ז</button>${free.length?'<b>הצעות לשם פנוי:</b>':''}
+    ${free.map(f=>`<button type="button" class="lsug" data-n="${esc(f)}">${esc(f)}</button>`).join('')}<button type="button" id="lback">לבחור שם אחר</button></form>`;
+  $('#limp').onclick=()=>enter(name,key,false);
+  ldlg.querySelectorAll('.lsug').forEach(b=>b.onclick=()=>enter(b.dataset.n,keyOf(b.dataset.n),true));
+  $('#lback').onclick=()=>loginUI(name)}
+async function enter(name,key,isNew){
+  try{
+    if(isNew){const r=await fetch(base(key)+'/meta.json',{method:'PUT',body:JSON.stringify({name,created:Date.now()})});if(!r.ok)throw 0}
+    else{save('luzBeforeLogin',items);items=[];tomb={};save('luz',items);save('luzTomb',tomb)}   // ייבוא: הלו״ז של השם מחליף את מה שבמכשיר (נשמר עותק ביטחון)
+  }catch(e){return loginUI(name,'לא הצלחתי להתחבר לשרת. נסה שוב.')}
+  user={name,key};save('luzUser',user);sessionStorage.removeItem('luzLocal');ldlg.close();draw();await syncNow();draw()}
 function syncSoon(){clearTimeout(syncT);syncT=setTimeout(syncNow,800)}
 async function syncNow(){
-  if(!SYNC_URL||!syncCode)return;
+  if(!SYNC_URL||!user)return;
   if(syncBusy){syncAgain=true;return}
   syncBusy=true;
   try{
@@ -303,16 +341,17 @@ async function syncNow(){
     if(changed){if(!dlg.open)draw();schedule()}
   }catch(e){syncOk=false}
   syncBusy=false;paintS();if(syncAgain){syncAgain=false;syncNow()}}
-function connect(code){syncCode=code;save('syncCode',code);syncOk=null;syncAt=0;paintS();syncNow()}
 function paintS(){const box=$('#sync');if(!box)return;
-  if(!SYNC_URL){box.innerHTML='<b>סנכרון בין מכשירים</b><small>כדי להפעיל סנכרון צריך להדביק בקובץ את כתובת מסד הנתונים (SYNC_URL).</small>';return}
-  if(!syncCode){box.innerHTML='<b>סנכרון בין מכשירים</b><button type="button" id="snew">הפעלת סנכרון (המכשיר הזה הראשון)</button><div class="slot"><input id="scode" dir="ltr" placeholder="קוד ממכשיר אחר"><button type="button" id="sjoin">חיבור</button></div>';
-    $('#snew').onclick=()=>connect(rnd());$('#sjoin').onclick=()=>{const c=$('#scode').value.trim();c.length>=20?connect(c):alert('הקוד קצר מדי')};return}
+  if(!SYNC_URL){box.innerHTML='<small>הסנכרון לא מוגדר.</small>';return}
+  if(!user){box.innerHTML='<b>לא מחובר</b><small>הלו״ז שמור רק במכשיר הזה.</small><button type="button" id="slogin">כניסה עם שם</button>';$('#slogin').onclick=()=>{sdlg.close();loginUI()};return}
   const t=syncOk===false?'אין חיבור, יסונכרן כשיחזור':syncAt?'מסונכרן, עודכן ב-'+new Date(syncAt).toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'}):'מסנכרן...';
-  box.innerHTML=`<b>סנכרון בין מכשירים</b><small>${t}</small><button type="button" id="slink">העתקת קישור לחיבור מכשיר נוסף</button><button type="button" id="snow">סנכרון עכשיו</button><button type="button" id="soff">ניתוק המכשיר הזה (הלו״ז נשאר כאן)</button>`;
-  $('#slink').onclick=async()=>{const l=location.origin+location.pathname+'#sync='+syncCode;try{await navigator.clipboard.writeText(l);alert('הקישור הועתק. פתח אותו במכשיר השני. אל תשתף אותו עם אחרים, כל מי שמחזיק בו רואה את הלו״ז.')}catch(e){prompt('העתק את הקישור:',l)}};
-  $('#snow').onclick=syncNow;$('#soff').onclick=()=>{if(confirm('לנתק את המכשיר הזה מהסנכרון? הלו״ז יישאר כאן.')){syncCode='';save('syncCode','');paintS()}}}
-{const m=location.hash.match(/sync=([a-z0-9]{20,})/i);if(m){if(!syncCode||(syncCode!==m[1]&&confirm('לחבר את המכשיר הזה לסנכרון חדש?')))connect(m[1]);history.replaceState(null,'',location.pathname+location.search)}}
-setInterval(syncNow,60000);addEventListener('online',syncNow);document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncNow()});syncNow();
+  box.innerHTML=`<b>מחובר בשם: ${esc(user.name)}</b><small>${t}</small><button type="button" id="soff">החלפת שם</button>`;
+  $('#soff').onclick=()=>{if(!confirm('להחליף שם? הלו״ז נשאר שמור על השם הנוכחי, ויימחק רק ממכשיר זה.'))return;
+    items=[];tomb={};save('luz',items);save('luzTomb',tomb);user=null;save('luzUser',null);sdlg.close();draw();loginUI()}}
+setInterval(syncNow,60000);addEventListener('online',syncNow);document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncNow()});
+if(SYNC_URL&&!user&&!sessionStorage.getItem('luzLocal'))loginUI();else syncNow();
+// לחיצה מחוץ לחלון סוגרת אותו (כמו ביטול)
+for(const d of[dlg,sdlg]){let down=false;const out=e=>{const r=d.getBoundingClientRect();return e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom};
+  d.addEventListener('pointerdown',e=>down=out(e));d.addEventListener('click',e=>{if(down&&out(e))d.close();down=false})}
 setInterval(()=>{if(!dlg.open&&!sdlg.open&&!act&&!pz&&!$('#menu'))draw();check()},20000);schedule();
 </script></body></html>
