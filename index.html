@@ -58,6 +58,7 @@ form>input,form>textarea{width:100%;min-width:0}form textarea{resize:vertical;mi
 .col .item{padding:2px 8px;line-height:1.2}.col .item.event{z-index:2}
 .grid.multi .tm2,.grid.multi .over{display:none}.grid.multi .row .nm{white-space:normal;font-size:12px}
 .toast{position:fixed;top:12px;inset-inline:12px;z-index:60;background:var(--ink);color:#fff;padding:14px 16px;border-radius:14px;box-shadow:0 8px 24px #0005;font-size:16px}
+#spush[hidden]{display:none}
 </style></head><body>
 <header><h1>הלו״ז שלי</h1><button id="set">⚙ הגדרות</button>
 <nav><button data-tab="view">תצוגה</button><button data-tab="plan">תכנון</button></nav></header>
@@ -213,7 +214,7 @@ function icsEv(x){
   }
 function icsAll(list,name){const ev=list.flatMap(icsEv);const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//luz//HE',...ev,'END:VCALENDAR'].join('\r\n')],{type:'text/calendar'}));a.download=name;a.click()}
 let notifOn=load('notifOn',null),bgOn=load('bgOn',false);
-const hasN=()=>!!window.Notification,perm=()=>hasN()?Notification.permission:'denied',canBg=()=>hasN()&&'showTrigger' in Notification.prototype&&'TimestampTrigger' in window;
+const hasN=()=>!!window.Notification,perm=()=>hasN()?Notification.permission:'denied';
 if(notifOn===null)notifOn=perm()==='granted';
 function toast(msg){const t=document.createElement('div');t.className='toast';t.textContent=msg;t.onclick=()=>t.remove();document.body.append(t);setTimeout(()=>t.remove(),9000)}
 async function notify(title,body,tag){let shown=false;
@@ -224,33 +225,49 @@ async function notify(title,body,tag){let shown=false;
 function check(){if(!notifOn)return;const now=Date.now();
   for(let i=0;i<=7;i++){const date=iso(addDays(i));for(const x of dayPlan(date))for(const m of x.reminders||[]){
     if(x.fixed)continue;const st=+at(date,x.start),t=st-m*6e4,key=[x.id,date,x.start,m].join();
-    if(now>=t&&now<Math.min(st,t+36e5)&&!fired[key]){fired[key]=1;save('fired',fired);notify(x.title,'מתחיל ב-'+x.start,'luz:'+key)}}}}
-// התראות מתוזמנות שמגיעות גם כשהאפליקציה סגורה (רק היכן שהדפדפן תומך בכך)
-async function schedule(){
-  if(!bgOn||!notifOn||!canBg()||perm()!=='granted')return;
-  try{const reg=await navigator.serviceWorker?.getRegistration();if(!reg)return;
-    (await reg.getNotifications({includeTriggered:true})).filter(n=>n.tag?.startsWith('luz:')).forEach(n=>n.close());
-    const now=Date.now();
-    for(let i=0;i<=7;i++){const date=iso(addDays(i));for(const x of dayPlan(date)){if(x.fixed)continue;for(const m of x.reminders||[]){
-      const t=at(date,x.start)-m*6e4;if(t>now)reg.showNotification(x.title,{body:'מתחיל ב-'+x.start,dir:'rtl',lang:'he',tag:'luz:'+[x.id,date,x.start,m].join(),showTrigger:new TimestampTrigger(t)})}}}
-  }catch(e){}}
+    if(now>=t&&now<Math.min(st,t+36e5)&&!fired[key]){fired[key]=1;save('fired',fired);bgOn?toast(x.title+' · מתחיל ב-'+x.start):notify(x.title,'מתחיל ב-'+x.start,'luz:'+key)}}}}
+// ===== התראות כשהאפליקציה סגורה: שרת ב-Cloudflare שולח התראת דחיפה לטלפון =====
+const WORKER_URL="";   // הדביקו כאן את כתובת ה-Worker, למשל "https://luz-push.xxxx.workers.dev"
+const pushOk=()=>!!WORKER_URL&&hasN()&&'serviceWorker' in navigator&&'PushManager' in window;
+const u8=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');s+='='.repeat((4-s.length%4)%4);return Uint8Array.from(atob(s),c=>c.charCodeAt(0))};
+const wk=async(path,body)=>{const r=await fetch(WORKER_URL+path,body?{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}:undefined);if(!r.ok)throw new Error(path+' '+r.status);return r.json()};
+const sameKey=(a,b)=>{if(!a)return false;const x=new Uint8Array(a);return x.length===b.length&&x.every((v,i)=>v===b[i])};
+async function pushOn(){   // רושם את המכשיר הזה לקבלת התראות מהשרת
+  if(!user)throw new Error('no user');
+  const reg=await Promise.race([navigator.serviceWorker.ready,new Promise((_,no)=>setTimeout(()=>no(new Error('service worker')),8000))]);
+  const k=u8((await wk('/key')).key);let sub=await reg.pushManager.getSubscription();
+  if(sub&&!sameKey(sub.options?.applicationServerKey,k)){await sub.unsubscribe();sub=null}
+  if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:k});
+  await wk('/subscribe',{key:user.key,sub:sub.toJSON()})}
+async function pushOff(key=user?.key){
+  try{const reg=await navigator.serviceWorker.getRegistration(),sub=await reg?.pushManager.getSubscription();
+    if(sub){await wk('/unsubscribe',{key,endpoint:sub.endpoint});await sub.unsubscribe()}}catch(e){}}
+function schedule(){}   // התזמון נעשה עכשיו בשרת, מתוך הלו״ז השמור ב-Firebase
 function settings(){
   sdlg.innerHTML=`<form method="dialog"><h2>הגדרות</h2>
   <label class="sw"><span>התראות כשהאפליקציה פתוחה</span><input type="checkbox" id="s1" ${notifOn?'checked':''}></label>
-  <label class="sw"><span>התראות גם כשהאפליקציה סגורה</span><input type="checkbox" id="s2" ${bgOn&&canBg()?'checked':''} ${canBg()?'':'disabled'}></label>
+  <label class="sw"><span>התראות גם כשהאפליקציה סגורה</span><input type="checkbox" id="s2" ${bgOn&&pushOk()&&user?'checked':''} ${pushOk()&&user?'':'disabled'}></label>
   <small id="sst"></small>
   <div id="sync" class="syncbox"></div>
-  <button type="button" id="stest">שליחת התראת ניסיון</button>
+  <button type="button" id="stest">התראת ניסיון באפליקציה</button>
+  <button type="button" id="spush" ${bgOn&&pushOk()&&user?'':'hidden'}>התראת ניסיון מהשרת</button>
   <button type="button" id="sics">ייצוא כל האירועים ליומן הטלפון (כולל התראות)</button>
   <button class="gold">סגירה</button></form>`;
   const st=()=>{$('#sst').textContent=[!hasN()||perm()==='denied'?'הדפדפן חוסם התראות. באייפון צריך קודם להוסיף את האתר למסך הבית ואז לאשר התראות.':'',
-    canBg()?'':'התראות כשהאפליקציה סגורה לא נתמכות במכשיר או בדפדפן הזה. הייצוא ליומן מפעיל את ההתראות של הטלפון עצמו, גם כשהאפליקציה סגורה.'].filter(Boolean).join(' ')};st();
-  const ask=async()=>{if(perm()==='granted')return true;try{return await Notification.requestPermission()==='granted'}catch{return false}};
+    !WORKER_URL?'התראות כשהאפליקציה סגורה עדיין לא הוגדרו (חסרה כתובת השרת).':!pushOk()?'המכשיר או הדפדפן לא תומכים בהתראות כשהאפליקציה סגורה. באייפון צריך להוסיף את האתר למסך הבית.':!user?'כדי לקבל התראות כשהאפליקציה סגורה צריך להיכנס בשם.':'',
+    bgOn&&pushOk()&&user?'ההתראות כשהאפליקציה סגורה פעילות במכשיר הזה.':''].filter(Boolean).join(' ')};st();
+    const ask=async()=>{if(perm()==='granted')return true;try{return await Notification.requestPermission()==='granted'}catch{return false}};
   $('#s1').onchange=async e=>{if(e.target.checked&&!(await ask())){e.target.checked=false;notifOn=false}else notifOn=e.target.checked;
-    save('notifOn',notifOn);if(!notifOn){bgOn=false;save('bgOn',false);$('#s2').checked=false}st();schedule()};
-  $('#s2').onchange=async e=>{if(e.target.checked){if(!notifOn){if(!(await ask())){e.target.checked=false;st();return}notifOn=true;save('notifOn',true);$('#s1').checked=true}}
-    bgOn=e.target.checked;save('bgOn',bgOn);st();schedule()};
+    save('notifOn',notifOn);if(!notifOn){bgOn=false;save('bgOn',false);$('#s2').checked=false;pushOff()}st()};
+  $('#s2').onchange=async e=>{const box=e.target;
+    if(box.checked){
+      if(!(await ask())){box.checked=false;st();return}
+      notifOn=true;save('notifOn',true);$('#s1').checked=true;
+      try{await pushOn();bgOn=true}catch(x){box.checked=false;bgOn=false;$('#sst').textContent='לא הצלחתי להפעיל: '+x.message}
+    }else{await pushOff();bgOn=false}
+    save('bgOn',bgOn);$('#spush').hidden=!bgOn;if(bgOn||!$('#sst').textContent.startsWith('לא'))st()};
   $('#stest').onclick=()=>notify('התראת ניסיון','ככה תיראה תזכורת');
+  $('#spush').onclick=async()=>{try{const reg=await navigator.serviceWorker.getRegistration(),sub=await reg.pushManager.getSubscription();await wk('/test',{key:user.key,endpoint:sub.endpoint});toast('נשלחה התראת ניסיון מהשרת, תוך כמה שניות היא אמורה להופיע')}catch(x){toast('השרת לא הצליח לשלוח: '+x.message)}};
   $('#sics').onclick=()=>{const list=items.filter(x=>!x.fixed);list.length?icsAll(list,'luz-all.ics'):alert('אין אירועים לייצוא')};
   paintS();sdlg.showModal()}
 // גרירה: סימון טווח חדש, או הזזת אירוע ברבעי שעה
@@ -330,7 +347,7 @@ async function enter(name,key,isNew){
     if(isNew){const r=await fetch(base(key)+'/meta.json',{method:'PUT',body:JSON.stringify({name,created:Date.now()})});if(!r.ok)throw 0}
     else{save('luzBeforeLogin',items);items=[];tomb={};save('luz',items);save('luzTomb',tomb)}   // ייבוא: הלו״ז של השם מחליף את מה שבמכשיר (נשמר עותק ביטחון)
   }catch(e){return loginUI(name,'לא הצלחתי להתחבר לשרת. נסה שוב.')}
-  user={name,key};save('luzUser',user);sessionStorage.removeItem('luzLocal');ldlg.close();draw();await syncNow();draw()}
+  user={name,key};save('luzUser',user);sessionStorage.removeItem('luzLocal');ldlg.close();draw();if(bgOn&&pushOk())pushOn().catch(()=>{});await syncNow();draw()}
 function syncSoon(){clearTimeout(syncT);syncT=setTimeout(syncNow,800)}
 async function syncNow(){
   if(!SYNC_URL||!user)return;
@@ -357,9 +374,9 @@ function paintS(){const box=$('#sync');if(!box)return;
   const t=syncOk===false?'אין חיבור, יסונכרן כשיחזור':syncAt?'מסונכרן, עודכן ב-'+new Date(syncAt).toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'}):'מסנכרן...';
   box.innerHTML=`<b>מחובר בשם: ${esc(user.name)}</b><small>${t}</small><button type="button" id="soff">החלפת שם</button>`;
   $('#soff').onclick=()=>{if(!confirm('להחליף שם? הלו״ז נשאר שמור על השם הנוכחי, ויימחק רק ממכשיר זה.'))return;
-    items=[];tomb={};save('luz',items);save('luzTomb',tomb);user=null;save('luzUser',null);sdlg.close();draw();loginUI()}}
+    pushOff();items=[];tomb={};save('luz',items);save('luzTomb',tomb);user=null;save('luzUser',null);sdlg.close();draw();loginUI()}}
 setInterval(syncNow,60000);addEventListener('online',syncNow);document.addEventListener('visibilitychange',()=>{if(!document.hidden){syncNow();check()}});
-if(SYNC_URL&&!user&&!sessionStorage.getItem('luzLocal'))loginUI();else syncNow();
+if(SYNC_URL&&!user&&!sessionStorage.getItem('luzLocal'))loginUI();else{syncNow();if(bgOn&&user&&pushOk())pushOn().catch(()=>{})}
 // לחיצה מחוץ לחלון סוגרת אותו (כמו ביטול)
 for(const d of[dlg,sdlg]){let down=false;const out=e=>{const r=d.getBoundingClientRect();return e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom};
   d.addEventListener('pointerdown',e=>down=out(e));d.addEventListener('click',e=>{if(down&&out(e))d.close();down=false})}
