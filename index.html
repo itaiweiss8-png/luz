@@ -52,6 +52,12 @@ form>input,form>textarea{width:100%;min-width:0}form textarea{resize:vertical;mi
 .dnav{display:flex;gap:8px}.dnav button{min-width:52px;min-height:46px;font-size:22px}.dnav button:disabled{opacity:.35}
 #ctrl{display:flex;align-items:center;justify-content:space-between;gap:10px;flex:1 1 100%}.rng{display:grid;line-height:1.3}.rng small{color:#5d6b86}#dsub{display:block;margin-top:2px}
 #ldlg::backdrop{background:#233a5ecc}.lsug{text-align:start}
+.row{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.row .nm{font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row small{flex:none;font-size:11px;font-weight:400;opacity:.92}
+.col .item{padding:2px 8px;line-height:1.2}.col .item.event{z-index:2}
+.grid.multi .tm2,.grid.multi .over{display:none}.grid.multi .row .nm{white-space:normal;font-size:12px}
+.toast{position:fixed;top:12px;inset-inline:12px;z-index:60;background:var(--ink);color:#fff;padding:14px 16px;border-radius:14px;box-shadow:0 8px 24px #0005;font-size:16px}
 </style></head><body>
 <header><h1>הלו״ז שלי</h1><button id="set">⚙ הגדרות</button>
 <nav><button data-tab="view">תצוגה</button><button data-tab="plan">תכנון</button></nav></header>
@@ -59,7 +65,7 @@ form>input,form>textarea{width:100%;min-width:0}form textarea{resize:vertical;mi
 <section class="card"><div class="cardhead"><h2 id="dtitle">הלו״ז של היום</h2><div class="dnav"><button id="dprev" aria-label="היום הקודם">→</button><button id="dnext" aria-label="היום הבא">←</button></div></div><small id="dsub"></small><div id="today" class="scroll"></div></section>
 <section class="card"><h2>אירועים קרובים</h2><div id="soon"></div></section></main>
 <section id="plan" class="card" hidden>
-<div class="bar"><nav><button data-mode="week">לו״ז רגיל</button><button data-mode="fixed">לו״ז יומי קבוע</button></nav><div id="ctrl"></div></div>
+<div class="bar"><nav><button data-mode="fixed">לוז יומי</button><button data-mode="week">לוז שבועי</button></nav><div id="ctrl"></div></div>
 <small>לוחצים על שעה (ובמחשב אפשר לגרור) להוספה. כדי להזיז אירוע מחזיקים עליו לחוץ כחצי שנייה ואז גוררים, ברבעי שעה.</small><div id="board" class="scroll"></div></section>
 <dialog id="dlg"></dialog><dialog id="sdlg"></dialog><dialog id="ldlg"></dialog>
 <script>
@@ -88,9 +94,9 @@ const gem=n=>{let s='';for(const[v,l]of[[400,'ת'],[300,'ש'],[200,'ר'],[100,'�
 const heb=d=>{const p=new Intl.DateTimeFormat('he-u-ca-hebrew',{day:'numeric',month:'long',year:'numeric'}).formatToParts(d),g=t=>p.find(x=>x.type===t).value;return{d:gem(+g('day')),m:g('month'),y:gem(+g('year')%1000)}};
 const hebDay=d=>{const h=heb(d);return`${h.d} ב${h.m}`};
 const hebRange=(a,b)=>{const x=heb(a),y=heb(b);return x.m===y.m&&x.y===y.y?`${x.d}–${y.d} ב${y.m} ${y.y}`:x.y===y.y?`${x.d} ב${x.m} – ${y.d} ב${y.m} ${y.y}`:`${x.d} ב${x.m} ${x.y} – ${y.d} ב${y.m} ${y.y}`};
-const mins=t=>+t.slice(0,2)*60+ +t.slice(3),hm=m=>String(m/60|0).padStart(2,'0')+':'+String(m%60).padStart(2,'0'),PX0=56/60;
-let PX=Math.min(3,Math.max(.4,+load('zoom',PX0)||PX0));document.documentElement.style.setProperty('--px',PX);
-const setPX=v=>{PX=Math.min(3,Math.max(.4,v));document.documentElement.style.setProperty('--px',PX);save('zoom',PX)};
+const mins=t=>+t.slice(0,2)*60+ +t.slice(3),hm=m=>String(m/60|0).padStart(2,'0')+':'+String(m%60).padStart(2,'0'),PX0=46/60;
+let PX=PX0;document.documentElement.style.setProperty('--px',PX);
+const setPX=v=>{PX=Math.min(3,Math.max(.4,v));document.documentElement.style.setProperty('--px',PX)};
 const parse=v=>{const x=v.trim().match(/^(\d{1,2})[:.]?(\d{2})?$/);return x&&x[1]<24&&!(x[2]>59)?hm(+x[1]*60+ +(x[2]||0)):null};
 const color=x=>CATS[x.fixed?'fixed':'event'][x.cat]||(x.fixed?'#47566b':'#c77d0a');
 function occ(x,date){const d=at(date,'12:00').getDay();
@@ -102,21 +108,21 @@ const hit=(a,b)=>a.start<b.end&&b.start<a.end;
 function dayPlan(date){
   const all=items.flatMap(x=>occ(x,date)),ev=all.filter(x=>!x.fixed);
   return all.map(x=>x.fixed?{...x,faded:ev.some(e=>hit(e,x))}:{...x,over:all.filter(f=>f.fixed&&hit(x,f))}).sort((a,b)=>a.start.localeCompare(b.start))}
-const inner=x=>`<small dir="ltr">${x.start}–${x.end}</small> ${esc(x.title)}${x.cat?` <small>· ${x.cat}</small>`:''}${x.over?.length?`<small class="over">דורס: ${x.over.map(o=>esc(o.title)).join(', ')}</small>`:''}`;
+const inner=x=>`<span class="row"><span class="nm">${esc(x.title)}</span><small class="tm2" dir="ltr">${x.start}–${x.end}</small></span>${x.over?.length?`<small class="over">דורס: ${x.over.map(o=>esc(o.title)).join(', ')}</small>`:''}`;
 const block=(x,date,style='')=>`<button class="item ${x.fixed?'fixed':'event'} ${x.faded?'faded':''}" style="--c:${color(x)};${style}" data-id="${x.id}" data-date="${date}" data-n="${x.n??''}">${inner(x)}</button>`;
 function grid(el,cols,low=0){
   const all=cols.flatMap(c=>c.list),from=low?Math.floor(low/60):Math.min(6,...all.map(x=>mins(x.start)/60|0)),to=Math.max(23,from,...all.map(x=>Math.ceil(mins(x.end)/60)));
   const n=new Date(),nm=n.getHours()*60+n.getMinutes(),Y=m=>`calc(${m-from*60}*var(--px)*1px)`,tall=`calc(${(to-from)*60}*var(--px)*1px + 10px)`;
   let hours='';for(let i=from;i<=to;i++)hours+=`<span style="top:${Y(i*60)}">${String(i%24).padStart(2,'0')}:00</span>`;
-  el.innerHTML=`<div class="grid" style="min-width:${cols.length>1?520:0}px"><div class="hours"><h3></h3><div style="height:${tall}">${hours}</div></div>`+cols.map(c=>{
+  el.innerHTML=`<div class="grid${cols.length>1?' multi':''}" style="min-width:${cols.length>1?520:0}px"><div class="hours"><h3></h3><div style="height:${tall}">${hours}</div></div>`+cols.map(c=>{
     // פריסת חפיפות בתוך נתיב אחד: left=היסט באחוזים מהצד הימני, wid=רוחב הנתיב באחוזים
     const lay=(arr,left,wid)=>{let group=[],ends=[],end=0;const flush=()=>{group.forEach(g=>g.of=ends.length);group=[];ends=[]};
-      const list=arr.map(x=>{const s0=Math.max(mins(x.start),low);return{x,s:s0,e:Math.max(mins(x.end),mins(x.start)+25,s0+25)}});
+      const list=arr.map(x=>{const s0=Math.max(mins(x.start),low);return{x,s:s0,e:Math.max(mins(x.end),mins(x.start)+30,s0+30)}});
       list.forEach(g=>{if(g.s>=end)flush();let l=ends.findIndex(e=>e<=g.s);if(l<0)l=ends.length;ends[l]=g.e;g.l=l;group.push(g);end=Math.max(end,g.e)});flush();
       return list.map(g=>block(g.x,c.date,`top:${Y(g.s)};height:calc(${g.e-g.s}*var(--px)*1px - 2px);right:${c.full?0:left+g.l*wid/g.of}%;width:${c.full?100:wid/g.of}%`)).join('')};
     let body;
     if(c.lanes){const fx=c.list.filter(x=>x.fixed),ev=c.list.filter(x=>!x.fixed);   // היומי הקבוע מימין, האירועים המשתנים צמודים לשמאל
-      body=fx.length&&ev.length?lay(fx,0,62)+lay(ev,62,38):lay(c.list,0,100)}
+      body=fx.length&&ev.length?lay(fx,0,100)+lay(ev,42,58):lay(c.list,0,100)}
     else body=lay(c.list,0,100);
     const today=c.date===iso(n);
     return `<div class="column"><h3 class="${today&&c.title?'today':''}">${c.title}</h3><div class="col" data-date="${c.date}" data-from="${from}" style="height:${tall}">`+body
@@ -209,12 +215,16 @@ function icsAll(list,name){const ev=list.flatMap(icsEv);const a=document.createE
 let notifOn=load('notifOn',null),bgOn=load('bgOn',false);
 const hasN=()=>!!window.Notification,perm=()=>hasN()?Notification.permission:'denied',canBg=()=>hasN()&&'showTrigger' in Notification.prototype&&'TimestampTrigger' in window;
 if(notifOn===null)notifOn=perm()==='granted';
-async function notify(title,body,tag){const reg=await navigator.serviceWorker?.getRegistration();
-  if(window.Notification?.permission==='granted'&&reg)reg.showNotification(title,{body,dir:'rtl',lang:'he',tag});else alert(title+'\n'+body)}
+function toast(msg){const t=document.createElement('div');t.className='toast';t.textContent=msg;t.onclick=()=>t.remove();document.body.append(t);setTimeout(()=>t.remove(),9000)}
+async function notify(title,body,tag){let shown=false;
+  try{if(window.Notification?.permission==='granted'){const reg=await navigator.serviceWorker?.getRegistration();
+    if(reg)await reg.showNotification(title,{body,dir:'rtl',lang:'he',tag});else new Notification(title,{body,dir:'rtl',lang:'he',tag});shown=true}}catch(e){}
+  if(!shown||document.visibilityState==='visible')toast(title+' · '+body)}   // כשהאפליקציה פתוחה מוצגת גם הודעה בתוכה
+// בודק תזכורות: גם כאלה שזמנן עבר בשעה האחרונה ועוד לא התחיל האירוע (למשל כשפותחים את האפליקציה אחרי שהייתה סגורה)
 function check(){if(!notifOn)return;const now=Date.now();
   for(let i=0;i<=7;i++){const date=iso(addDays(i));for(const x of dayPlan(date))for(const m of x.reminders||[]){
-    if(x.fixed)continue;const t=at(date,x.start)-m*6e4,key=[x.id,date,x.start,m].join();
-    if(now>=t&&now<t+3e5&&!fired[key]){fired[key]=1;save('fired',fired);notify(x.title,'מתחיל ב-'+x.start,'luz:'+key)}}}}
+    if(x.fixed)continue;const st=+at(date,x.start),t=st-m*6e4,key=[x.id,date,x.start,m].join();
+    if(now>=t&&now<Math.min(st,t+36e5)&&!fired[key]){fired[key]=1;save('fired',fired);notify(x.title,'מתחיל ב-'+x.start,'luz:'+key)}}}}
 // התראות מתוזמנות שמגיעות גם כשהאפליקציה סגורה (רק היכן שהדפדפן תומך בכך)
 async function schedule(){
   if(!bgOn||!notifOn||!canBg()||perm()!=='granted')return;
@@ -348,7 +358,7 @@ function paintS(){const box=$('#sync');if(!box)return;
   box.innerHTML=`<b>מחובר בשם: ${esc(user.name)}</b><small>${t}</small><button type="button" id="soff">החלפת שם</button>`;
   $('#soff').onclick=()=>{if(!confirm('להחליף שם? הלו״ז נשאר שמור על השם הנוכחי, ויימחק רק ממכשיר זה.'))return;
     items=[];tomb={};save('luz',items);save('luzTomb',tomb);user=null;save('luzUser',null);sdlg.close();draw();loginUI()}}
-setInterval(syncNow,60000);addEventListener('online',syncNow);document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncNow()});
+setInterval(syncNow,60000);addEventListener('online',syncNow);document.addEventListener('visibilitychange',()=>{if(!document.hidden){syncNow();check()}});
 if(SYNC_URL&&!user&&!sessionStorage.getItem('luzLocal'))loginUI();else syncNow();
 // לחיצה מחוץ לחלון סוגרת אותו (כמו ביטול)
 for(const d of[dlg,sdlg]){let down=false;const out=e=>{const r=d.getBoundingClientRect();return e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom};
