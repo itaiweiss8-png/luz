@@ -301,7 +301,7 @@ function settings(){
       if(!t.includes('luz push ok')){o.textContent='הכתובת מגיבה, אבל זה לא שרת ההתראות (התקבל: '+t.replace(/\s+/g,' ').slice(0,40)+'). צריך להדביק ב-Worker את cloudflare-worker.js ולעשות Deploy.';return}
       const r=await fetch(WORKER_URL+'/key');if(!r.ok){o.textContent='השרת עונה, אבל /key מחזיר '+r.status+': '+(await r.text()).slice(0,80)+(r.status===500?' (כנראה שם חיבור ה-KV לא תואם: STORE או KV)':'');return}
       let extra='';if(user){try{const d=await wk('/debug',{key:user.key});
-        extra=` · שעה בשרת: ${d.now.time} · מכשירים רשומים: ${d.subs} · אירועים שהשרת רואה: ${d.items===null?'שגיאה בקריאה מ-Firebase':d.items} · מהם עם תזכורת: ${d.withReminders.length}`}catch(e){extra=' · (ה-Worker ישן: צריך להדביק ולפרוס מחדש את cloudflare-worker.js)'}}
+        extra=` · שעה בשרת: ${d.now.time} · מכשירים רשומים: ${d.subs} · אירועים שהשרת רואה: ${d.items===null?'שגיאה בקריאה מ-Firebase':d.items} · מהם עם תזכורת: ${d.withReminders.length}`+(d.upcoming?(d.upcoming[0]?` · התזכורת הקרובה: «${d.upcoming[0].title}» תישלח ב-${d.upcoming[0].at.slice(8,10)}.${d.upcoming[0].at.slice(5,7)} בשעה ${d.upcoming[0].at.slice(11)}`:' · אין תזכורת שמתוזמנת ב-48 השעות הקרובות'):'')}catch(e){extra=' · (ה-Worker ישן: צריך להדביק ולפרוס מחדש את cloudflare-worker.js)'}}
       o.textContent='השרת עובד ✓'+extra}catch(e){o.textContent='אי אפשר להגיע לשרת. בדוק שכתובת ה-workers.dev פעילה ושאין עליה Cloudflare Access.'}};
   paintS();sdlg.showModal()}
 // גרירה: סימון טווח חדש, או הזזת אירוע ברבעי שעה
@@ -361,7 +361,7 @@ function playRing(name=ring){const seq=RINGS[name];if(!seq)return;
 document.addEventListener('pointerdown',()=>{if(actx&&actx.state==='suspended')actx.resume()},{passive:true});
 
 // ===== ייצוא PDF: עמוד 1 שבוע (ראשון עד שישי), עמוד 2 לו״ז יומי קבוע ולו״ז שבועי =====
-const VERSION='31.12.2026 · 9';
+const VERSION='31.12.2026 · 10';
 const PW=2339,PH=1654,PFONT=()=>getComputedStyle(document.body).fontFamily||'Arial';
 function mkCanvas(){const c=document.createElement('canvas');c.width=PW;c.height=PH;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,PW,PH);g.direction='rtl';g.textBaseline='top';return[c,g]}
 function rrect(g,x,y,w,h,r){g.beginPath();if(g.roundRect)g.roundRect(x,y,w,h,r);else g.rect(x,y,w,h)}
