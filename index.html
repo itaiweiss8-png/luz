@@ -173,7 +173,7 @@ function edit(x,o={}){
   <div id="one" class="slot wrap"><span class="lbl">שעות</span><div class="times">${time(s,'התחלה')}${time(e,'סיום')}</div></div>
   <div id="many"></div><button type="button" id="day">${fixed?'הוספת יום חריג':'הוספת יום'}</button>
   <textarea name="note" placeholder="פרטים">${esc(x?.note)}</textarea>
-  ${fixed?'':'<b>התראות (דקות לפני)</b><div id="rem"></div><button type="button" id="more">הוספת התראה</button>'}
+  <b>התראות (דקות לפני)</b><div id="rem"></div><button type="button" id="more">הוספת התראה</button>
   <button class="gold">שמירה</button>${x&&!fixed?'<button type="button" id="ics">הוספה ליומן של הטלפון</button>':''}${x?'<button type="button" id="del">מחיקה</button>':''}<button type="button" id="no">ביטול</button></form>`;
   const f=dlg.querySelector('form'),weekly=()=>!fixed&&f.w.checked;
   const step=(i,d)=>{const m0=mins(parse(i.value)||i.dataset.ok),q=15,m=Math.max(0,Math.min(1425,d>0?(Math.floor(m0/q)+1)*q:(Math.ceil(m0/q)-1)*q)),set=(el,v)=>el.value=el.dataset.ok=hm(v),pair=i.closest('.times,.slot').querySelectorAll('.tm');
@@ -189,7 +189,7 @@ function edit(x,o={}){
   const rem=m=>{const r=document.createElement('div');r.className='slot';
     r.innerHTML=`<input type="number" min="0" max="10080" value="${m}" aria-label="דקות לפני"><select aria-label="בחירה מהירה">${opt([['','בחירה מהירה'],[15,'15 דק׳'],[30,'30 דק׳'],[60,'שעה'],[120,'שעתיים'],[1440,'יום']],'')}</select><button type="button">✕</button>`;
     r.children[1].onchange=ev=>{r.firstChild.value=ev.target.value;ev.target.value=''};r.lastChild.onclick=()=>r.remove();$('#rem').append(r)};
-  if(!fixed){x?.reminders?.forEach(rem);$('#more').onclick=()=>rem(15)}
+  x?.reminders?.forEach(rem);$('#more').onclick=()=>rem(15);
   $('#no').onclick=()=>dlg.close();if(x){if(!fixed)$('#ics').onclick=()=>ics(x);$('#del').onclick=()=>{dlg.close();askDelete(x,o.date)}}
   f.onsubmit=ev=>{ev.preventDefault();
     const read=r=>{const [a,b]=r.querySelectorAll('.tm');return{start:parse(a.value),end:parse(b.value)}};
@@ -198,8 +198,8 @@ function edit(x,o={}){
     if(!check.length)return alert('הוסף לפחות יום אחד');
     if(check.some(v=>!v.start||!v.end||v.end<=v.start))return alert('שעת הסיום צריכה להיות אחרי ההתחלה');
     const base={id:x?.id||String(Date.now()),title:f.t.value.trim(),cat:f.cat.value,note:f.note.value.trim(),skip:x?.skip};
-    if(fixed)return put({...base,fixed:true,...main,exc:Object.fromEntries(rows.map(r=>[r.day,r.off?null:{start:r.start,end:r.end}]))});
     base.reminders=[...$('#rem').querySelectorAll('[type=number]')].map(i=>+i.value);
+    if(fixed)return put({...base,fixed:true,...main,exc:Object.fromEntries(rows.map(r=>[r.day,r.off?null:{start:r.start,end:r.end}]))});
     put(weekly()?{...base,from:f.date.value,slots:rows.map(({day,start,end})=>({day,start,end}))}:{...base,date:f.date.value,...main})};
   dlg.showModal();
 }
@@ -238,7 +238,7 @@ async function notify(title,body,tag){let shown=false;
 // בודק תזכורות: גם כאלה שזמנן עבר בשעה האחרונה ועוד לא התחיל האירוע (למשל כשפותחים את האפליקציה אחרי שהייתה סגורה)
 function check(){if(!notifOn)return;const now=Date.now();
   for(let i=0;i<=7;i++){const date=iso(addDays(i));for(const x of dayPlan(date))for(const m of x.reminders||[]){
-    if(x.fixed)continue;const st=+at(date,x.start),t=st-m*6e4,key=[x.id,date,x.start,m].join();
+    const st=+at(date,x.start),t=st-m*6e4,key=[x.id,date,x.start,m].join();
     if(now>=t&&now<Math.min(st,t+36e5)&&!fired[key]){fired[key]=1;save('fired',fired);playRing();bgOn?toast(x.title+' · מתחיל ב-'+x.start):notify(x.title,'מתחיל ב-'+x.start,'luz:'+key)}}}}
 // ===== התראות כשהאפליקציה סגורה: שרת ב-Cloudflare שולח התראת דחיפה לטלפון =====
 const WORKER_URL="https://luz-push.itaiweiss8.workers.dev";   // הדביקו כאן את כתובת ה-Worker, למשל "https://luz-push.xxxx.workers.dev"
@@ -339,7 +339,9 @@ document.addEventListener('click',e=>{const q=s=>e.target.closest(s);let b;
   else if(q('#dnext')){dayOff=Math.min(3,dayOff+1);draw()}else if(q('#dprev')){dayOff=Math.max(0,dayOff-1);draw()}
   else if((b=q('.item'))&&!moved&&Date.now()-pinchEnd>500)edit(items.find(i=>i.id===b.dataset.id),{date:b.dataset.date})});
 $('#set').onclick=settings;
-navigator.serviceWorker?.register('sw.js').catch(()=>{});
+if(navigator.serviceWorker){const had=!!navigator.serviceWorker.controller;let rl=false;
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!rl){rl=true;location.reload()}});   // גרסה חדשה של האפליקציה נטענת מיד
+  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{})}
 draw();check();// ===== מעבר בין ימים בסוויפ (בתצוגה) =====
 {const card=$('#today').closest('.card');let sx=0,sy=0,t0=0,on=false;
  card.addEventListener('touchstart',e=>{on=e.touches.length===1;sx=e.touches[0].clientX;sy=e.touches[0].clientY;t0=Date.now()},{passive:true});
@@ -359,7 +361,7 @@ function playRing(name=ring){const seq=RINGS[name];if(!seq)return;
 document.addEventListener('pointerdown',()=>{if(actx&&actx.state==='suspended')actx.resume()},{passive:true});
 
 // ===== ייצוא PDF: עמוד 1 שבוע (ראשון עד שישי), עמוד 2 לו״ז יומי קבוע ולו״ז שבועי =====
-const VERSION='31.12.2026 · 7';
+const VERSION='31.12.2026 · 9';
 const PW=2339,PH=1654,PFONT=()=>getComputedStyle(document.body).fontFamily||'Arial';
 function mkCanvas(){const c=document.createElement('canvas');c.width=PW;c.height=PH;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,PW,PH);g.direction='rtl';g.textBaseline='top';return[c,g]}
 function rrect(g,x,y,w,h,r){g.beginPath();if(g.roundRect)g.roundRect(x,y,w,h,r);else g.rect(x,y,w,h)}
@@ -379,17 +381,16 @@ function drawItem(g,it,x0,y0,w,h,fs){
   g.restore()}
 function drawLane(g,list,right,width,y,ph,from,fs){   // right = הקצה הימני של הנתיב
   for(const q of lanesOf(list)){const w=width/q.of,x1=right-q.l*w,y0=y+(q.s-from*60)*ph/60,h=Math.max((q.e-q.s)*ph/60-4,fs+8);drawItem(g,q.x,x1-w+2,y0,w-4,h,fs)}}
-function drawTitle(g,title,sub){g.textBaseline='top';g.textAlign='right';g.fillStyle='#233a5e';g.font=`700 74px 'Frank Ruhl Libre',${PFONT()}`;g.fillText(title,PW-60,50);
-  g.font=`400 36px ${PFONT()}`;g.fillStyle='#5d6b86';g.fillText(sub,PW-60,135)}
+function drawTitle(g,title){g.textBaseline='top';g.textAlign='right';g.fillStyle='#233a5e';g.font=`700 74px 'Frank Ruhl Libre',${PFONT()}`;g.fillText(title,PW-60,40)}
 function pageWeek(off){
   const[c,g]=mkCanvas(),first=addDays(off*7-new Date().getDay()),last=addDays(5,first);
   const days=Array.from({length:6},(_,i)=>{const d=addDays(i,first);return{name:DAYS[i],d,list:dayPlan(iso(d))}}),all=days.flatMap(x=>x.list);
   const from=Math.min(6,...all.map(x=>Math.floor(mins(x.start)/60))),to=Math.min(24,Math.max(18,...all.map(x=>Math.ceil(mins(x.end)/60))));
-  drawTitle(g,'הלו״ז השבועי',`${short(first)} – ${short(last)}.${last.getFullYear()}   ·   ${hebRange(first,last)}`);
-  const M=60,hdr=205,top=hdr+64,hw=100,ph=(PH-top-M)/(to-from),cw=(PW-2*M-hw)/6,gr=PW-M-hw,todayK=iso(new Date());
+  drawTitle(g,'הלו״ז השבועי');
+  const M=60,hdr=150,top=hdr+64,hw=100,ph=(PH-top-M)/(to-from),cw=(PW-2*M-hw)/6,gr=PW-M-hw;
   days.forEach((dd,i)=>{const right=gr-i*cw,x0=right-cw,k=iso(dd.d);
-    g.fillStyle=k===todayK?'#fdf0d0':i%2?'#f4f6fb':'#fff';g.fillRect(x0,top,cw,PH-top-M);
-    g.fillStyle='#233a5e';g.fillRect(x0+2,hdr,cw-4,58);g.fillStyle='#fff';g.textAlign='center';g.font=`700 34px ${PFONT()}`;g.fillText(`${dd.name}  ${short(dd.d)}`,x0+cw/2,hdr+10)});
+    g.fillStyle=i%2?'#f4f6fb':'#fff';g.fillRect(x0,top,cw,PH-top-M);
+    g.fillStyle='#233a5e';g.fillRect(x0+2,hdr,cw-4,58);g.fillStyle='#fff';g.textAlign='center';g.font=`700 34px ${PFONT()}`;g.fillText(dd.name,x0+cw/2,hdr+10)});
   g.strokeStyle='#dde2ee';g.lineWidth=2;g.fillStyle='#5d6b86';g.font=`400 26px ${PFONT()}`;g.textAlign='center';
   for(let h=from;h<=to;h++){const y=top+(h-from)*ph;g.beginPath();g.moveTo(M,y);g.lineTo(PW-M-hw+hw*.15,y);g.stroke();if(h<to)g.fillText(String(h).padStart(2,'0')+':00',PW-M-hw/2,y+6)}
   days.forEach((dd,i)=>{const right=gr-i*cw-4,w=cw-8,fx=dd.list.filter(x=>x.fixed),ev=dd.list.filter(x=>!x.fixed);
@@ -397,24 +398,24 @@ function pageWeek(off){
     ev.length&&drawLane(g,ev,fx.length?right-w*.42:right,fx.length?w*.58:w,top,ph,from,24)});
   return c}
 function pageFixed(){
-  const[c,g]=mkCanvas();drawTitle(g,'לו״ז יומי קבוע ולו״ז שבועי','התבנית הקבועה של השבוע');
-  const M=60,top=260,gap=70,half=(PW-2*M-gap)/2,rx=PW-M,lx=M+half;
+  const[c,g]=mkCanvas();drawTitle(g,'לו״ז יומי קבוע ולו״ז שבועי');
+  const M=60,gap=60,half=(PW-2*M-gap)/2,w1=half*2/3,w2=PW-2*M-w1-gap,rx=PW-M,hdrY=205,hdrH=56,top=hdrY+hdrH+6,hw=90;
   const fixed=items.filter(x=>x.fixed&&x.start&&x.end),rec=items.filter(x=>x.from&&x.slots);
-  g.textAlign='right';g.fillStyle='#233a5e';g.font=`700 44px ${PFONT()}`;g.fillText('לו״ז יומי קבוע (ראשון–חמישי)',rx,top-70);
-  const from=Math.min(6,...fixed.map(x=>Math.floor(mins(x.start)/60))),to=Math.min(24,Math.max(18,...fixed.map(x=>Math.ceil(mins(x.end)/60)))),ph=(PH-top-M)/(to-from),hw=90;
-  g.strokeStyle='#dde2ee';g.lineWidth=2;g.fillStyle='#5d6b86';g.font=`400 26px ${PFONT()}`;g.textAlign='center';
-  for(let h=from;h<=to;h++){const y=top+(h-from)*ph;g.beginPath();g.moveTo(rx-half,y);g.lineTo(rx,y);g.stroke();if(h<to)g.fillText(String(h).padStart(2,'0')+':00',rx-hw/2,y+6)}
-  drawLane(g,fixed.map(x=>({...x})),rx-hw,half-hw,top,ph,from,30);
-  // שמאל: לו"ז שבועי
-  g.textAlign='right';g.fillStyle='#233a5e';g.font=`700 44px ${PFONT()}`;g.fillText('לו״ז שבועי',lx,top-70);
-  const byDay=[...Array(7)].map(()=>[]);rec.forEach(x=>x.slots.forEach(sl=>byDay[sl.day].push({x,start:sl.start,end:sl.end}))); byDay.forEach(a=>a.sort((p,q)=>p.start.localeCompare(q.start)));
-  const used=byDay.map((a,d)=>({d,a})).filter(o=>o.a.length),lines=used.reduce((n,o)=>n+1+o.a.length,0),rowH=Math.min(60,(PH-M-top)/Math.max(lines,1));
-  if(!used.length){g.font=`400 32px ${PFONT()}`;g.fillStyle='#5d6b86';g.fillText('אין אירועים שבועיים קבועים',lx,top)}
-  let y=top;
-  for(const o of used){g.fillStyle='#eef1f8';g.fillRect(M,y,half,rowH-4);g.fillStyle='#233a5e';g.font=`700 ${Math.round(rowH*.55)}px ${PFONT()}`;g.textAlign='right';g.fillText('יום '+DAYS[o.d],lx-14,y+rowH*.14);y+=rowH;
-    for(const r of o.a){g.fillStyle=color(r.x);rrect(g,lx-14-14,y+rowH*.25,14,rowH*.45,4);g.fill();
-      g.fillStyle='#233a5e';g.font=`600 ${Math.round(rowH*.5)}px ${PFONT()}`;g.textAlign='right';g.fillText(fitText(g,r.x.title,half-250),lx-48,y+rowH*.14);
-      g.font=`400 ${Math.round(rowH*.42)}px ${PFONT()}`;g.textAlign='left';g.direction='ltr';g.fillText(`${r.start}–${r.end}`,M+14,y+rowH*.18);g.direction='rtl';y+=rowH}}
+  const byDay=[...Array(7)].map(()=>[]);rec.forEach(x=>x.slots.forEach(sl=>byDay[sl.day].push({title:x.title,cat:x.cat,start:sl.start,end:sl.end})));
+  const nd=byDay[6].length?7:6,wk=byDay.slice(0,nd),all=[...fixed,...wk.flat()];
+  const from=Math.min(6,...all.map(x=>Math.floor(mins(x.start)/60))),to=Math.min(24,Math.max(18,...all.map(x=>Math.ceil(mins(x.end)/60)))),ph=(PH-M-top)/(to-from);
+  g.textAlign='right';g.fillStyle='#233a5e';g.font=`700 40px ${PFONT()}`;g.fillText('לו״ז יומי קבוע',rx,hdrY-58);g.fillText('לו״ז שבועי',M+w2,hdrY-58);
+  const hours=(x1,x2,lx)=>{g.strokeStyle='#dde2ee';g.lineWidth=2;g.fillStyle='#5d6b86';g.font=`400 26px ${PFONT()}`;g.textAlign='center';
+    for(let h=from;h<=to;h++){const y=top+(h-from)*ph;g.beginPath();g.moveTo(x1,y);g.lineTo(x2,y);g.stroke();if(h<to)g.fillText(String(h).padStart(2,'0')+':00',lx,y+6)}};
+  const head=(x0,w,t)=>{g.fillStyle='#233a5e';g.fillRect(x0+2,hdrY,w-4,hdrH);g.fillStyle='#fff';g.textAlign='center';g.font=`700 32px ${PFONT()}`;g.fillText(t,x0+w/2,hdrY+10)};
+  // ימין: לו"ז יומי קבוע (צר יותר)
+  head(rx-w1,w1-hw,'ראשון–חמישי');hours(rx-w1,rx,rx-hw/2);drawLane(g,fixed.map(x=>({...x})),rx-hw,w1-hw,top,ph,from,28);
+  // שמאל: לו"ז שבועי כטבלת שעות וימים, רק של האירועים השבועיים
+  const wr=M+w2-hw,cw=(w2-hw)/nd;
+  wk.forEach((list,i)=>{const x0=wr-(i+1)*cw;g.fillStyle=i%2?'#f4f6fb':'#fff';g.fillRect(x0,top,cw,PH-M-top);head(x0,cw,DAYS[i])});
+  hours(M,M+w2,M+w2-hw/2);
+  wk.forEach((list,i)=>drawLane(g,list,wr-i*cw-2,cw-4,top,ph,from,24));
+  if(!wk.flat().length){g.fillStyle='#5d6b86';g.font=`400 32px ${PFONT()}`;g.textAlign='center';g.fillText('אין אירועים שבועיים קבועים',M+(w2-hw)/2,top+40)}
   return c}
 function makePDF(jpegs){const enc=new TextEncoder(),parts=[],offs=[];let len=0;
   const push=b=>{const u=typeof b==='string'?enc.encode(b):b;parts.push(u);len+=u.length},obj=(n,body)=>{offs[n]=len;push(`${n} 0 obj\n${body}\nendobj\n`)};
@@ -430,7 +431,7 @@ function makePDF(jpegs){const enc=new TextEncoder(),parts=[],offs=[];let len=0;
 async function pdfBytes(off){try{await document.fonts.ready}catch(e){}
   const jp=[pageWeek(off),pageFixed()].map(c=>Uint8Array.from(atob(c.toDataURL('image/jpeg',.92).split(',')[1]),ch=>ch.charCodeAt(0)));return makePDF(jp)}
 async function exportPDF(){
-  const off=tab==='plan'&&mode==='week'?offset:0,first=addDays(off*7-new Date().getDay()),bytes=await pdfBytes(off),name=`luz-${first.getDate()}.${first.getMonth()+1}.pdf`;
+  const off=tab==='plan'&&mode==='week'?offset:0,first=addDays(off*7-new Date().getDay()),bytes=await pdfBytes(off),name='luz.pdf';
   const file=new File([bytes],name,{type:'application/pdf'});
   if(matchMedia('(pointer:coarse)').matches&&navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file],title:'הלו״ז שלי'});return}catch(e){if(e.name==='AbortError')return}}
   const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;a.click()}

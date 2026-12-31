@@ -1,5 +1,6 @@
 // service worker של הלו"ז: עובד גם בלי אינטרנט, ומציג התראות דחיפה מהשרת
-const CACHE = "luz-v2";
+// גרסה 3: עדכון אוטומטי של האפליקציה, התראות דחיפה
+const CACHE = "luz-v3";
 const SHELL = ["./", "index.html", "manifest.json"];
 
 self.addEventListener("install", e => {
