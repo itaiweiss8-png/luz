@@ -59,6 +59,14 @@ form>input,form>textarea{width:100%;min-width:0}form textarea{resize:vertical;mi
 .grid.multi .tm2,.grid.multi .over{display:none}.grid.multi .row .nm{white-space:normal;font-size:12px}
 .toast{position:fixed;top:12px;inset-inline:12px;z-index:60;background:var(--ink);color:#fff;padding:14px 16px;border-radius:14px;box-shadow:0 8px 24px #0005;font-size:16px}
 #spush[hidden]{display:none}
+.sn{animation:sn .25s ease-out}.sp{animation:sp .25s ease-out}
+@keyframes sn{from{transform:translateX(-40px);opacity:.15}to{transform:none;opacity:1}}
+@keyframes sp{from{transform:translateX(40px);opacity:.15}to{transform:none;opacity:1}}
+.sw select{max-width:55%;min-height:44px}
+#cdlg{width:min(88vw,360px);text-align:center}#cdlg h3{font-size:23px;margin:2px 0 6px}#cdlg p{margin:0 0 16px;color:#5d6b86}
+#cdlg .ic{width:56px;height:56px;border-radius:50%;background:#fdecea;display:grid;place-items:center;margin:0 auto 12px;font-size:26px}
+#cdlg .acts{display:grid;gap:8px}#cdlg .danger{background:#b3261e;border-color:#b3261e;color:#fff;font-weight:600}
+#cdlg button:focus{outline:0}#cdlg .ghost{background:#fff;border-color:#e6b8b4;color:#b3261e;font-weight:600}#cdlg .acts button:last-child:not(.danger):not(.ghost){color:#5d6b86}
 </style></head><body>
 <header><h1>הלו״ז שלי</h1><button id="set">⚙ הגדרות</button>
 <nav><button data-tab="view">תצוגה</button><button data-tab="plan">תכנון</button></nav></header>
@@ -68,7 +76,7 @@ form>input,form>textarea{width:100%;min-width:0}form textarea{resize:vertical;mi
 <section id="plan" class="card" hidden>
 <div class="bar"><nav><button data-mode="fixed">לוז יומי</button><button data-mode="week">לוז שבועי</button></nav><div id="ctrl"></div></div>
 <small>לוחצים על שעה (ובמחשב אפשר לגרור) להוספה. כדי להזיז אירוע מחזיקים עליו לחוץ כחצי שנייה ואז גוררים, ברבעי שעה.</small><div id="board" class="scroll"></div></section>
-<dialog id="dlg"></dialog><dialog id="sdlg"></dialog><dialog id="ldlg"></dialog>
+<dialog id="dlg"></dialog><dialog id="sdlg"></dialog><dialog id="ldlg"></dialog><dialog id="cdlg"></dialog>
 <script>
 const DAYS=['ראשון','שני','שלישי','רביעי','חמישי','שישי','שבת'];
 const CATS={event:{'פגישה':'#1f5f99','שיעור':'#0f766e','מנהלתי':'#6d5a8a','סידורים':'#8a6d1d','חובה':'#b3261e','אישי':'#4d6b57','אירוע':'#c77d0a','אופציונלי':'#6b7280'},
@@ -200,11 +208,17 @@ function menu(x,y,options){closeMenu();const m=document.createElement('div');m.i
   options.forEach(([text,fn])=>{const b=document.createElement('button');b.textContent=text;b.onclick=()=>{closeMenu();fn()};m.append(b)});
   document.body.append(m);m.style.left=Math.max(8,Math.min(x,innerWidth-m.offsetWidth-8))+'px';m.style.top=Math.max(8,Math.min(y,innerHeight-m.offsetHeight-8))+'px'}
 const closeMenu=()=>$('#menu')?.remove();
-function askDelete(x,date,px=innerWidth/2-90,py=innerHeight/2-60){
+function confirmBox(title,text,acts){const c=$('#cdlg');
+  c.innerHTML=`<div class="ic">🗑️</div><h3>${esc(title)}</h3><p>${esc(text)}</p><div class="acts">${acts.map((a,k)=>`<button type="button" class="${a.kind||''}" data-i="${k}">${esc(a.label)}</button>`).join('')}</div>`;
+  c.onclick=e=>{const b=e.target.closest('button');if(b){c.close();acts[+b.dataset.i].fn?.();return}
+    const r=c.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)c.close()};   // לחיצה מחוץ לחלון מבטלת
+  c.showModal()}
+function askDelete(x,date){
   const all=()=>commit(items.filter(i=>i.id!==x.id)),one=()=>put({...x,skip:[...(x.skip||[]),date]}),series=!x.date&&!!date;
   if(tab==='view')return series?one():all();   // בתצוגה היומית: נמחק רק באותו יום
-  if(!series)return menu(px,py,[[x.date?'מחיקה':'מחיקת הכל',all],['ביטול',()=>{}]]);
-  menu(px,py,[[`רק את האירוע הזה (${short(at(date,'12:00'))})`,one],['את כל הסדרה',all],['ביטול',()=>{}]])}
+  const title=`למחוק את «${x.title}»?`;
+  if(!series)return confirmBox(title,x.fixed?'הפעילות תימחק מכל ימות השבוע בלו״ז הקבוע.':'האירוע יימחק.',[{label:'מחיקה',kind:'danger',fn:all},{label:'ביטול'}]);
+  confirmBox(title,'זה אירוע שחוזר מדי שבוע. מה למחוק?',[{label:`רק את האירוע של ${short(at(date,'12:00'))}`,kind:'ghost',fn:one},{label:'את כל הסדרה',kind:'danger',fn:all},{label:'ביטול'}])}
 const ics=x=>icsAll([x],'event.ics');
 function icsEv(x){
   const txt=s=>String(s).replace(/([,;\\])/g,'\\$1').replace(/\r?\n/g,'\\n'),base=x.from?at(x.from,'12:00'):new Date();
@@ -225,7 +239,7 @@ async function notify(title,body,tag){let shown=false;
 function check(){if(!notifOn)return;const now=Date.now();
   for(let i=0;i<=7;i++){const date=iso(addDays(i));for(const x of dayPlan(date))for(const m of x.reminders||[]){
     if(x.fixed)continue;const st=+at(date,x.start),t=st-m*6e4,key=[x.id,date,x.start,m].join();
-    if(now>=t&&now<Math.min(st,t+36e5)&&!fired[key]){fired[key]=1;save('fired',fired);bgOn?toast(x.title+' · מתחיל ב-'+x.start):notify(x.title,'מתחיל ב-'+x.start,'luz:'+key)}}}}
+    if(now>=t&&now<Math.min(st,t+36e5)&&!fired[key]){fired[key]=1;save('fired',fired);playRing();bgOn?toast(x.title+' · מתחיל ב-'+x.start):notify(x.title,'מתחיל ב-'+x.start,'luz:'+key)}}}}
 // ===== התראות כשהאפליקציה סגורה: שרת ב-Cloudflare שולח התראת דחיפה לטלפון =====
 const WORKER_URL="https://luz-push.itaiweiss8.workers.dev";   // הדביקו כאן את כתובת ה-Worker, למשל "https://luz-push.xxxx.workers.dev"
 const pushOk=()=>!!WORKER_URL&&hasN()&&'serviceWorker' in navigator&&'PushManager' in window;
@@ -249,11 +263,15 @@ function settings(){
   <label class="sw"><span>התראות גם כשהאפליקציה סגורה</span><input type="checkbox" id="s2" ${bgOn&&pushOk()&&user?'checked':''} ${pushOk()&&user?'':'disabled'}></label>
   <small id="sst"></small>
   <div id="sync" class="syncbox"></div>
+  <label class="sw"><span>צליל התראה באפליקציה</span><select id="sring">${Object.keys(RINGS).map(n=>`<option ${n===ring?'selected':''}>${n}</option>`).join('')}</select></label>
+  <small>הצליל מושמע כשהאפליקציה פתוחה. הצליל של התראות כשהאפליקציה סגורה נקבע על ידי האייפון, ואי אפשר לשנות אותו מאתר.</small>
   <button type="button" id="stest">התראת ניסיון באפליקציה</button>
   <button type="button" id="spush" ${bgOn&&pushOk()&&user?'':'hidden'}>התראת ניסיון מהשרת</button>
+  ${WORKER_URL?'<button type="button" id="sdiag">בדיקת חיבור לשרת ההתראות</button>':''}
+  <button type="button" id="spdf">ייצוא PDF (שבוע + לו״ז קבוע)</button>
   <button type="button" id="sics">ייצוא כל האירועים ליומן הטלפון (כולל התראות)</button>
   <button class="gold">סגירה</button></form>`;
-  const st=()=>{$('#sst').textContent=[!hasN()||perm()==='denied'?'הדפדפן חוסם התראות. באייפון צריך קודם להוסיף את האתר למסך הבית ואז לאשר התראות.':'',
+  const st=()=>{$('#sst').textContent=[/iPhone|iPad/.test(navigator.userAgent)&&!navigator.standalone?'באייפון צריך לפתוח את האפליקציה מהאייקון שעל מסך הבית (שיתוף ← הוסף למסך הבית), לא מ-Safari.':!hasN()||perm()==='denied'?'הדפדפן חוסם התראות. באייפון צריך קודם להוסיף את האתר למסך הבית ואז לאשר התראות.':'',
     !WORKER_URL?'התראות כשהאפליקציה סגורה עדיין לא הוגדרו (חסרה כתובת השרת).':!pushOk()?'המכשיר או הדפדפן לא תומכים בהתראות כשהאפליקציה סגורה. באייפון צריך להוסיף את האתר למסך הבית.':!user?'כדי לקבל התראות כשהאפליקציה סגורה צריך להיכנס בשם.':'',
     bgOn&&pushOk()&&user?'ההתראות כשהאפליקציה סגורה פעילות במכשיר הזה.':''].filter(Boolean).join(' ')};st();
     const ask=async()=>{if(perm()==='granted')return true;try{return await Notification.requestPermission()==='granted'}catch{return false}};
@@ -266,9 +284,16 @@ function settings(){
       try{await pushOn();bgOn=true}catch(x){box.checked=false;bgOn=false;$('#sst').textContent='לא הצלחתי להפעיל: '+x.message}
     }else{await pushOff();bgOn=false}
     save('bgOn',bgOn);$('#spush').hidden=!bgOn;if(bgOn||!$('#sst').textContent.startsWith('לא'))st()};
-  $('#stest').onclick=()=>notify('התראת ניסיון','ככה תיראה תזכורת');
+  $('#stest').onclick=()=>{playRing();notify('התראת ניסיון','ככה תיראה תזכורת')};
   $('#spush').onclick=async()=>{try{const reg=await navigator.serviceWorker.getRegistration(),sub=await reg.pushManager.getSubscription();await wk('/test',{key:user.key,endpoint:sub.endpoint});toast('נשלחה התראת ניסיון מהשרת, תוך כמה שניות היא אמורה להופיע')}catch(x){toast('השרת לא הצליח לשלוח: '+x.message)}};
   $('#sics').onclick=()=>{const list=items.filter(x=>!x.fixed);list.length?icsAll(list,'luz-all.ics'):alert('אין אירועים לייצוא')};
+  $('#sring').onchange=e=>{ring=e.target.value;save('ring',ring);playRing()};
+  $('#spdf').onclick=async()=>{const b=$('#spdf');b.disabled=true;b.textContent='מכין PDF...';try{await exportPDF()}catch(e){toast('לא הצלחתי ליצור PDF: '+e.message)}b.disabled=false;b.textContent='ייצוא PDF (שבוע + לו״ז קבוע)'};
+  if($('#sdiag'))$('#sdiag').onclick=async()=>{const o=$('#sst');o.textContent='בודק...';
+    try{const a=await fetch(WORKER_URL+'/'),t=await a.text();
+      if(!t.includes('luz push ok')){o.textContent='הכתובת מגיבה, אבל זה לא שרת ההתראות (התקבל: '+t.replace(/\s+/g,' ').slice(0,40)+'). צריך להדביק ב-Worker את cloudflare-worker.js ולעשות Deploy.';return}
+      const r=await fetch(WORKER_URL+'/key');if(!r.ok){o.textContent='השרת עונה, אבל /key מחזיר '+r.status+': '+(await r.text()).slice(0,80)+(r.status===500?' (כנראה שם חיבור ה-KV לא תואם: STORE או KV)':'');return}
+      o.textContent='השרת עובד ✓'}catch(e){o.textContent='אי אפשר להגיע לשרת. בדוק שכתובת ה-workers.dev פעילה ושאין עליה Cloudflare Access.'}};
   paintS();sdlg.showModal()}
 // גרירה: סימון טווח חדש, או הזזת אירוע ברבעי שעה
 let act=null,moved=false;
@@ -306,7 +331,101 @@ document.addEventListener('click',e=>{const q=s=>e.target.closest(s);let b;
   else if((b=q('.item'))&&!moved&&Date.now()-pinchEnd>500)edit(items.find(i=>i.id===b.dataset.id),{date:b.dataset.date})});
 $('#set').onclick=settings;
 navigator.serviceWorker?.register('sw.js').catch(()=>{});
-draw();check();// צביטה בשתי אצבעות (או Ctrl+גלגלת במחשב) מגדילה ומקטינה את גובה השעות
+draw();check();// ===== מעבר בין ימים בסוויפ (בתצוגה) =====
+{const card=$('#today').closest('.card');let sx=0,sy=0,t0=0,on=false;
+ card.addEventListener('touchstart',e=>{on=e.touches.length===1;sx=e.touches[0].clientX;sy=e.touches[0].clientY;t0=Date.now()},{passive:true});
+ card.addEventListener('touchend',e=>{if(!on||tab!=='view'||act?.armed||pz||dlg.open)return;on=false;const t=e.changedTouches[0],dx=t.clientX-sx,dy=t.clientY-sy;
+   if(Math.abs(dx)<70||Math.abs(dx)<Math.abs(dy)*1.8||Date.now()-t0>900)return;
+   const next=dx>0,prev=dayOff;dayOff=Math.max(0,Math.min(3,dayOff+(next?1:-1)));if(dayOff===prev)return;   // אצבע ימינה = היום הבא (הימים מסודרים מימין לשמאל)
+   moved=true;draw();const el=$('#today');el.classList.remove('sn','sp');void el.offsetWidth;el.classList.add(next?'sn':'sp')},{passive:true})}
+
+// ===== צלילי התראה (כשהאפליקציה פתוחה) =====
+const RINGS={'ללא צליל':null,'פעמון':[[880,0,.2],[1320,.2,.6]],'צפצוף':[[1000,0,.12],[1000,.22,.12],[1000,.44,.12]],'עדין':[[523,0,.3],[659,.28,.3],[784,.56,.6]],'מעורר':[[1200,0,.15],[900,.18,.15],[1200,.36,.15],[900,.54,.15],[1200,.72,.35]]};
+let ring=load('ring','פעמון'),actx=null;
+function playRing(name=ring){const seq=RINGS[name];if(!seq)return;
+  try{actx=actx||new(window.AudioContext||window.webkitAudioContext)();actx.resume?.();const t0=actx.currentTime;
+    for(const[f,a,d]of seq){const o=actx.createOscillator(),g=actx.createGain();o.type='sine';o.frequency.value=f;
+      g.gain.setValueAtTime(0,t0+a);g.gain.linearRampToValueAtTime(.4,t0+a+.02);g.gain.exponentialRampToValueAtTime(.001,t0+a+d);
+      o.connect(g);g.connect(actx.destination);o.start(t0+a);o.stop(t0+a+d+.05)}}catch(e){}}
+document.addEventListener('pointerdown',()=>{if(actx&&actx.state==='suspended')actx.resume()},{passive:true});
+
+// ===== ייצוא PDF: עמוד 1 שבוע (ראשון עד שישי), עמוד 2 לו״ז יומי קבוע ולו״ז שבועי =====
+const PW=2339,PH=1654,PFONT=()=>getComputedStyle(document.body).fontFamily||'Arial';
+function mkCanvas(){const c=document.createElement('canvas');c.width=PW;c.height=PH;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,PW,PH);g.direction='rtl';g.textBaseline='top';return[c,g]}
+function rrect(g,x,y,w,h,r){g.beginPath();if(g.roundRect)g.roundRect(x,y,w,h,r);else g.rect(x,y,w,h)}
+function fitText(g,t,maxW){t=String(t);if(g.measureText(t).width<=maxW)return t;while(t.length>1&&g.measureText(t+'…').width>maxW)t=t.slice(0,-1);return t+'…'}
+function lanesOf(list){const arr=[...list].sort((a,b)=>a.start.localeCompare(b.start)||a.end.localeCompare(b.end)).map(x=>({x,s:mins(x.start),e:Math.max(mins(x.end),mins(x.start)+20)}));
+  let group=[],ends=[],end=0;const flush=()=>{group.forEach(g=>g.of=ends.length);group=[];ends=[]};
+  arr.forEach(g=>{if(g.s>=end)flush();let l=ends.findIndex(e=>e<=g.s);if(l<0)l=ends.length;ends[l]=g.e;g.l=l;group.push(g);end=Math.max(end,g.e)});flush();return arr}
+function drawItem(g,it,x0,y0,w,h,fs){
+  g.save();g.globalAlpha=it.faded?.35:1;g.fillStyle=color(it);rrect(g,x0,y0,w,h,10);g.fill();g.restore();
+  g.save();rrect(g,x0,y0,w,h,10);g.clip();g.fillStyle='#fff';g.textBaseline='top';g.direction='rtl';g.textAlign='right';
+  const pad=10,tx=x0+w-pad,room=w-2*pad,sm=Math.round(fs*.78),t=`${it.start}–${it.end}`;
+  g.font=`700 ${fs}px ${PFONT()}`;
+  if(h>=fs*2+14){g.fillText(fitText(g,it.title,room),tx,y0+8);g.font=`400 ${sm}px ${PFONT()}`;g.direction='ltr';g.fillText(t,tx,y0+8+fs*1.25)}
+  else{g.font=`400 ${sm}px ${PFONT()}`;const tw=g.measureText(t).width+16,both=room>tw*2.2;
+    g.font=`700 ${fs}px ${PFONT()}`;g.fillText(fitText(g,it.title,both?room-tw:room),tx,y0+Math.max(2,(h-fs)/2-2));
+    if(both){g.font=`400 ${sm}px ${PFONT()}`;g.textAlign='left';g.direction='ltr';g.fillText(t,x0+pad,y0+Math.max(2,(h-sm)/2-1))}}
+  g.restore()}
+function drawLane(g,list,right,width,y,ph,from,fs){   // right = הקצה הימני של הנתיב
+  for(const q of lanesOf(list)){const w=width/q.of,x1=right-q.l*w,y0=y+(q.s-from*60)*ph/60,h=Math.max((q.e-q.s)*ph/60-4,fs+8);drawItem(g,q.x,x1-w+2,y0,w-4,h,fs)}}
+function drawTitle(g,title,sub){g.textBaseline='top';g.textAlign='right';g.fillStyle='#233a5e';g.font=`700 74px 'Frank Ruhl Libre',${PFONT()}`;g.fillText(title,PW-60,50);
+  g.font=`400 36px ${PFONT()}`;g.fillStyle='#5d6b86';g.fillText(sub,PW-60,135)}
+function pageWeek(off){
+  const[c,g]=mkCanvas(),first=addDays(off*7-new Date().getDay()),last=addDays(5,first);
+  const days=Array.from({length:6},(_,i)=>{const d=addDays(i,first);return{name:DAYS[i],d,list:dayPlan(iso(d))}}),all=days.flatMap(x=>x.list);
+  const from=Math.min(6,...all.map(x=>Math.floor(mins(x.start)/60))),to=Math.min(24,Math.max(18,...all.map(x=>Math.ceil(mins(x.end)/60))));
+  drawTitle(g,'הלו״ז השבועי',`${short(first)} – ${short(last)}.${last.getFullYear()}   ·   ${hebRange(first,last)}`);
+  const M=60,hdr=205,top=hdr+64,hw=100,ph=(PH-top-M)/(to-from),cw=(PW-2*M-hw)/6,gr=PW-M-hw,todayK=iso(new Date());
+  days.forEach((dd,i)=>{const right=gr-i*cw,x0=right-cw,k=iso(dd.d);
+    g.fillStyle=k===todayK?'#fdf0d0':i%2?'#f4f6fb':'#fff';g.fillRect(x0,top,cw,PH-top-M);
+    g.fillStyle='#233a5e';g.fillRect(x0+2,hdr,cw-4,58);g.fillStyle='#fff';g.textAlign='center';g.font=`700 34px ${PFONT()}`;g.fillText(`${dd.name}  ${short(dd.d)}`,x0+cw/2,hdr+10)});
+  g.strokeStyle='#dde2ee';g.lineWidth=2;g.fillStyle='#5d6b86';g.font=`400 26px ${PFONT()}`;g.textAlign='center';
+  for(let h=from;h<=to;h++){const y=top+(h-from)*ph;g.beginPath();g.moveTo(M,y);g.lineTo(PW-M-hw+hw*.15,y);g.stroke();if(h<to)g.fillText(String(h).padStart(2,'0')+':00',PW-M-hw/2,y+6)}
+  days.forEach((dd,i)=>{const right=gr-i*cw-4,w=cw-8,fx=dd.list.filter(x=>x.fixed),ev=dd.list.filter(x=>!x.fixed);
+    drawLane(g,fx,right,w,top,ph,from,24);
+    ev.length&&drawLane(g,ev,fx.length?right-w*.42:right,fx.length?w*.58:w,top,ph,from,24)});
+  return c}
+function pageFixed(){
+  const[c,g]=mkCanvas();drawTitle(g,'לו״ז יומי קבוע ולו״ז שבועי','התבנית הקבועה של השבוע');
+  const M=60,top=260,gap=70,half=(PW-2*M-gap)/2,rx=PW-M,lx=M+half;
+  const fixed=items.filter(x=>x.fixed&&x.start&&x.end),rec=items.filter(x=>x.from&&x.slots);
+  g.textAlign='right';g.fillStyle='#233a5e';g.font=`700 44px ${PFONT()}`;g.fillText('לו״ז יומי קבוע (ראשון–חמישי)',rx,top-70);
+  const from=Math.min(6,...fixed.map(x=>Math.floor(mins(x.start)/60))),to=Math.min(24,Math.max(18,...fixed.map(x=>Math.ceil(mins(x.end)/60)))),ph=(PH-top-M)/(to-from),hw=90;
+  g.strokeStyle='#dde2ee';g.lineWidth=2;g.fillStyle='#5d6b86';g.font=`400 26px ${PFONT()}`;g.textAlign='center';
+  for(let h=from;h<=to;h++){const y=top+(h-from)*ph;g.beginPath();g.moveTo(rx-half,y);g.lineTo(rx,y);g.stroke();if(h<to)g.fillText(String(h).padStart(2,'0')+':00',rx-hw/2,y+6)}
+  drawLane(g,fixed.map(x=>({...x})),rx-hw,half-hw,top,ph,from,30);
+  // שמאל: לו"ז שבועי
+  g.textAlign='right';g.fillStyle='#233a5e';g.font=`700 44px ${PFONT()}`;g.fillText('לו״ז שבועי',lx,top-70);
+  const byDay=[...Array(7)].map(()=>[]);rec.forEach(x=>x.slots.forEach(sl=>byDay[sl.day].push({x,start:sl.start,end:sl.end}))); byDay.forEach(a=>a.sort((p,q)=>p.start.localeCompare(q.start)));
+  const used=byDay.map((a,d)=>({d,a})).filter(o=>o.a.length),lines=used.reduce((n,o)=>n+1+o.a.length,0),rowH=Math.min(60,(PH-M-top)/Math.max(lines,1));
+  if(!used.length){g.font=`400 32px ${PFONT()}`;g.fillStyle='#5d6b86';g.fillText('אין אירועים שבועיים קבועים',lx,top)}
+  let y=top;
+  for(const o of used){g.fillStyle='#eef1f8';g.fillRect(M,y,half,rowH-4);g.fillStyle='#233a5e';g.font=`700 ${Math.round(rowH*.55)}px ${PFONT()}`;g.textAlign='right';g.fillText('יום '+DAYS[o.d],lx-14,y+rowH*.14);y+=rowH;
+    for(const r of o.a){g.fillStyle=color(r.x);rrect(g,lx-14-14,y+rowH*.25,14,rowH*.45,4);g.fill();
+      g.fillStyle='#233a5e';g.font=`600 ${Math.round(rowH*.5)}px ${PFONT()}`;g.textAlign='right';g.fillText(fitText(g,r.x.title,half-250),lx-48,y+rowH*.14);
+      g.font=`400 ${Math.round(rowH*.42)}px ${PFONT()}`;g.textAlign='left';g.direction='ltr';g.fillText(`${r.start}–${r.end}`,M+14,y+rowH*.18);g.direction='rtl';y+=rowH}}
+  return c}
+function makePDF(jpegs){const enc=new TextEncoder(),parts=[],offs=[];let len=0;
+  const push=b=>{const u=typeof b==='string'?enc.encode(b):b;parts.push(u);len+=u.length},obj=(n,body)=>{offs[n]=len;push(`${n} 0 obj\n${body}\nendobj\n`)};
+  push('%PDF-1.4\n');const n=jpegs.length;
+  obj(1,'<< /Type /Catalog /Pages 2 0 R >>');obj(2,`<< /Type /Pages /Kids [${jpegs.map((_,i)=>`${3+i*3} 0 R`).join(' ')}] /Count ${n} >>`);
+  jpegs.forEach((j,i)=>{const q=3+i*3,cs='q 842 0 0 595 0 0 cm /Im0 Do Q';
+    obj(q,`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 842 595] /Resources << /XObject << /Im0 ${q+2} 0 R >> >> /Contents ${q+1} 0 R >>`);
+    obj(q+1,`<< /Length ${cs.length} >>\nstream\n${cs}\nendstream`);
+    offs[q+2]=len;push(`${q+2} 0 obj\n<< /Type /XObject /Subtype /Image /Width ${PW} /Height ${PH} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${j.length} >>\nstream\n`);push(j);push('\nendstream\nendobj\n')});
+  const total=3+n*3,x=len;push(`xref\n0 ${total}\n0000000000 65535 f \n`);for(let i=1;i<total;i++)push(String(offs[i]).padStart(10,'0')+' 00000 n \n');
+  push(`trailer\n<< /Size ${total} /Root 1 0 R >>\nstartxref\n${x}\n%%EOF`);
+  const out=new Uint8Array(len);let q=0;for(const u of parts){out.set(u,q);q+=u.length}return out}
+async function pdfBytes(off){try{await document.fonts.ready}catch(e){}
+  const jp=[pageWeek(off),pageFixed()].map(c=>Uint8Array.from(atob(c.toDataURL('image/jpeg',.92).split(',')[1]),ch=>ch.charCodeAt(0)));return makePDF(jp)}
+async function exportPDF(){
+  const off=tab==='plan'&&mode==='week'?offset:0,first=addDays(off*7-new Date().getDay()),bytes=await pdfBytes(off),name=`luz-${first.getDate()}.${first.getMonth()+1}.pdf`;
+  const file=new File([bytes],name,{type:'application/pdf'});
+  if(matchMedia('(pointer:coarse)').matches&&navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file],title:'הלו״ז שלי'});return}catch(e){if(e.name==='AbortError')return}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;a.click()}
+
+// צביטה בשתי אצבעות (או Ctrl+גלגלת במחשב) מגדילה ומקטינה את גובה השעות
 let pz=null,pinchEnd=0;
 const dist=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
 function zoomAt(v,cy,root){const col=root.querySelector('.col');if(!col)return;const m=(cy-col.getBoundingClientRect().top)/PX;setPX(v);scrollBy(0,col.getBoundingClientRect().top+m*PX-cy)}
