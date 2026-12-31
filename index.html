@@ -258,18 +258,19 @@ async function pushOff(key=user?.key){
     if(sub){await wk('/unsubscribe',{key,endpoint:sub.endpoint});await sub.unsubscribe()}}catch(e){}}
 function schedule(){}   // התזמון נעשה עכשיו בשרת, מתוך הלו״ז השמור ב-Firebase
 function settings(){
-  sdlg.innerHTML=`<form method="dialog"><h2>הגדרות</h2>
+  sdlg.innerHTML=`<form method="dialog"><h2>הגדרות</h2><small>גרסה ${VERSION}</small>
   <label class="sw"><span>התראות כשהאפליקציה פתוחה</span><input type="checkbox" id="s1" ${notifOn?'checked':''}></label>
   <label class="sw"><span>התראות גם כשהאפליקציה סגורה</span><input type="checkbox" id="s2" ${bgOn&&pushOk()&&user?'checked':''} ${pushOk()&&user?'':'disabled'}></label>
   <small id="sst"></small>
+  ${WORKER_URL?'<button type="button" id="sdiag">בדיקת חיבור לשרת ההתראות</button>':''}
   <div id="sync" class="syncbox"></div>
   <label class="sw"><span>צליל התראה באפליקציה</span><select id="sring">${Object.keys(RINGS).map(n=>`<option ${n===ring?'selected':''}>${n}</option>`).join('')}</select></label>
   <small>הצליל מושמע כשהאפליקציה פתוחה. הצליל של התראות כשהאפליקציה סגורה נקבע על ידי האייפון, ואי אפשר לשנות אותו מאתר.</small>
   <button type="button" id="stest">התראת ניסיון באפליקציה</button>
   <button type="button" id="spush" ${bgOn&&pushOk()&&user?'':'hidden'}>התראת ניסיון מהשרת</button>
-  ${WORKER_URL?'<button type="button" id="sdiag">בדיקת חיבור לשרת ההתראות</button>':''}
   <button type="button" id="spdf">ייצוא PDF (שבוע + לו״ז קבוע)</button>
   <button type="button" id="sics">ייצוא כל האירועים ליומן הטלפון (כולל התראות)</button>
+  <button type="button" id="sref">רענון האפליקציה (טעינת הגרסה האחרונה)</button>
   <button class="gold">סגירה</button></form>`;
   const st=()=>{$('#sst').textContent=[/iPhone|iPad/.test(navigator.userAgent)&&!navigator.standalone?'באייפון צריך לפתוח את האפליקציה מהאייקון שעל מסך הבית (שיתוף ← הוסף למסך הבית), לא מ-Safari.':!hasN()||perm()==='denied'?'הדפדפן חוסם התראות. באייפון צריך קודם להוסיף את האתר למסך הבית ואז לאשר התראות.':'',
     !WORKER_URL?'התראות כשהאפליקציה סגורה עדיין לא הוגדרו (חסרה כתובת השרת).':!pushOk()?'המכשיר או הדפדפן לא תומכים בהתראות כשהאפליקציה סגורה. באייפון צריך להוסיף את האתר למסך הבית.':!user?'כדי לקבל התראות כשהאפליקציה סגורה צריך להיכנס בשם.':'',
@@ -287,6 +288,7 @@ function settings(){
   $('#stest').onclick=()=>{playRing();notify('התראת ניסיון','ככה תיראה תזכורת')};
   $('#spush').onclick=async()=>{try{const reg=await navigator.serviceWorker.getRegistration(),sub=await reg.pushManager.getSubscription();await wk('/test',{key:user.key,endpoint:sub.endpoint});toast('נשלחה התראת ניסיון מהשרת, תוך כמה שניות היא אמורה להופיע')}catch(x){toast('השרת לא הצליח לשלוח: '+x.message)}};
   $('#sics').onclick=()=>{const list=items.filter(x=>!x.fixed);list.length?icsAll(list,'luz-all.ics'):alert('אין אירועים לייצוא')};
+  $('#sref').onclick=async()=>{try{for(const r of await navigator.serviceWorker.getRegistrations())await r.unregister();for(const k of await caches.keys())await caches.delete(k)}catch(e){}location.reload()};
   $('#sring').onchange=e=>{ring=e.target.value;save('ring',ring);playRing()};
   $('#spdf').onclick=async()=>{const b=$('#spdf');b.disabled=true;b.textContent='מכין PDF...';try{await exportPDF()}catch(e){toast('לא הצלחתי ליצור PDF: '+e.message)}b.disabled=false;b.textContent='ייצוא PDF (שבוע + לו״ז קבוע)'};
   if($('#sdiag'))$('#sdiag').onclick=async()=>{const o=$('#sst');o.textContent='בודק...';
@@ -350,6 +352,7 @@ function playRing(name=ring){const seq=RINGS[name];if(!seq)return;
 document.addEventListener('pointerdown',()=>{if(actx&&actx.state==='suspended')actx.resume()},{passive:true});
 
 // ===== ייצוא PDF: עמוד 1 שבוע (ראשון עד שישי), עמוד 2 לו״ז יומי קבוע ולו״ז שבועי =====
+const VERSION='31.12.2026 · 6';
 const PW=2339,PH=1654,PFONT=()=>getComputedStyle(document.body).fontFamily||'Arial';
 function mkCanvas(){const c=document.createElement('canvas');c.width=PW;c.height=PH;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,PW,PH);g.direction='rtl';g.textBaseline='top';return[c,g]}
 function rrect(g,x,y,w,h,r){g.beginPath();if(g.roundRect)g.roundRect(x,y,w,h,r);else g.rect(x,y,w,h)}
