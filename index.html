@@ -286,7 +286,12 @@ function settings(){
     }else{await pushOff();bgOn=false}
     save('bgOn',bgOn);$('#spush').hidden=!bgOn;if(bgOn||!$('#sst').textContent.startsWith('לא'))st()};
   $('#stest').onclick=()=>{playRing();notify('התראת ניסיון','ככה תיראה תזכורת')};
-  $('#spush').onclick=async()=>{try{const reg=await navigator.serviceWorker.getRegistration(),sub=await reg.pushManager.getSubscription();await wk('/test',{key:user.key,endpoint:sub.endpoint});toast('נשלחה התראת ניסיון מהשרת, תוך כמה שניות היא אמורה להופיע')}catch(x){toast('השרת לא הצליח לשלוח: '+x.message)}};
+  $('#spush').onclick=async()=>{try{const reg=await navigator.serviceWorker.getRegistration(),sub=await reg.pushManager.getSubscription();
+    if(!sub)return toast('המכשיר לא רשום להתראות. כבה והפעל מחדש את המתג "התראות גם כשהאפליקציה סגורה".');
+    const r=await fetch(WORKER_URL+'/test',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({key:user.key,endpoint:sub.endpoint})}),j=await r.json().catch(()=>({}));
+    if(r.ok)toast('נשלחה התראת ניסיון. היא אמורה להופיע תוך כמה שניות. אם לא הופיעה, בדוק את הרשאות ההתראות של האפליקציה בהגדרות הטלפון.');
+    else if(r.status===404)toast('השרת לא מכיר את המכשיר הזה. כבה והפעל מחדש את המתג כדי לרשום אותו.');
+    else toast('שירות ההתראות של הטלפון דחה את ההודעה (קוד '+(j.status||r.status)+(j.body?': '+j.body:'')+')')}catch(x){toast('השליחה נכשלה: '+x.message)}};
   $('#sics').onclick=()=>{const list=items.filter(x=>!x.fixed);list.length?icsAll(list,'luz-all.ics'):alert('אין אירועים לייצוא')};
   $('#sref').onclick=async()=>{try{for(const r of await navigator.serviceWorker.getRegistrations())await r.unregister();for(const k of await caches.keys())await caches.delete(k)}catch(e){}location.reload()};
   $('#sring').onchange=e=>{ring=e.target.value;save('ring',ring);playRing()};
@@ -295,7 +300,9 @@ function settings(){
     try{const a=await fetch(WORKER_URL+'/'),t=await a.text();
       if(!t.includes('luz push ok')){o.textContent='הכתובת מגיבה, אבל זה לא שרת ההתראות (התקבל: '+t.replace(/\s+/g,' ').slice(0,40)+'). צריך להדביק ב-Worker את cloudflare-worker.js ולעשות Deploy.';return}
       const r=await fetch(WORKER_URL+'/key');if(!r.ok){o.textContent='השרת עונה, אבל /key מחזיר '+r.status+': '+(await r.text()).slice(0,80)+(r.status===500?' (כנראה שם חיבור ה-KV לא תואם: STORE או KV)':'');return}
-      o.textContent='השרת עובד ✓'}catch(e){o.textContent='אי אפשר להגיע לשרת. בדוק שכתובת ה-workers.dev פעילה ושאין עליה Cloudflare Access.'}};
+      let extra='';if(user){try{const d=await wk('/debug',{key:user.key});
+        extra=` · שעה בשרת: ${d.now.time} · מכשירים רשומים: ${d.subs} · אירועים שהשרת רואה: ${d.items===null?'שגיאה בקריאה מ-Firebase':d.items} · מהם עם תזכורת: ${d.withReminders.length}`}catch(e){extra=' · (ה-Worker ישן: צריך להדביק ולפרוס מחדש את cloudflare-worker.js)'}}
+      o.textContent='השרת עובד ✓'+extra}catch(e){o.textContent='אי אפשר להגיע לשרת. בדוק שכתובת ה-workers.dev פעילה ושאין עליה Cloudflare Access.'}};
   paintS();sdlg.showModal()}
 // גרירה: סימון טווח חדש, או הזזת אירוע ברבעי שעה
 let act=null,moved=false;
@@ -352,7 +359,7 @@ function playRing(name=ring){const seq=RINGS[name];if(!seq)return;
 document.addEventListener('pointerdown',()=>{if(actx&&actx.state==='suspended')actx.resume()},{passive:true});
 
 // ===== ייצוא PDF: עמוד 1 שבוע (ראשון עד שישי), עמוד 2 לו״ז יומי קבוע ולו״ז שבועי =====
-const VERSION='31.12.2026 · 6';
+const VERSION='31.12.2026 · 7';
 const PW=2339,PH=1654,PFONT=()=>getComputedStyle(document.body).fontFamily||'Arial';
 function mkCanvas(){const c=document.createElement('canvas');c.width=PW;c.height=PH;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,PW,PH);g.direction='rtl';g.textBaseline='top';return[c,g]}
 function rrect(g,x,y,w,h,r){g.beginPath();if(g.roundRect)g.roundRect(x,y,w,h,r);else g.rect(x,y,w,h)}
